@@ -24,7 +24,6 @@
 #include "pmacc/Environment.hpp"
 #include "pmacc/assert.hpp"
 #include "pmacc/eventSystem/eventSystem.hpp"
-#include "pmacc/eventSystem/events/EventTask.hpp"
 #include "pmacc/memory/buffers/Exchange.hpp"
 #include "pmacc/particles/frame_types.hpp"
 #include "pmacc/particles/memory/boxes/ExchangePopDataBox.hpp"
@@ -61,9 +60,9 @@ namespace pmacc
      * Borrows the two exchanges and the persistent counter block of one send direction; the
      * owning ParticlesBuffer must outlive this view.
      *
-     * The counter block is the only carrier of the pack result: reset() hands it to the packing
-     * kernel and publish() copies it back and stamps the transport lengths of both exchange
-     * buffers, so the generic transfer tasks keep reading the buffer's logical size.
+     * The counter block holds the pack result. reset() clears it before packing, enqueuePublish()
+     * copies it back, and applyPublishedLengths() updates the logical sizes used by the generic
+     * transfer tasks.
      */
     template<class FRAME, class FRAMEINDEX, unsigned DIM>
     class SendExchangeStack
@@ -95,23 +94,20 @@ namespace pmacc
                 PushDataBox<vint_t, FRAMEINDEX>(stackIndexer.getDeviceBuffer().data(), counters.deviceIndexEntries()));
         }
 
-        /** Zero both device counters; the returned task is ordered before the packing kernel. */
-        EventTask reset()
+        /** Queue a reset of both device counters in the current transaction before packing. */
+        void reset()
         {
-            return Environment<>::get().Factory().createTaskResetExchangeCounters(counters);
+            Environment<>::get().Factory().createTaskResetExchangeCounters(counters);
         }
 
-        /** Copy both counters to the host and stamp them as the transport lengths.
+        /** Queue the device-to-host copy of both counters in the current transaction.
          *
-         * Blocks until the device copy finished, so the published values and the stamped buffer
-         * sizes are valid when this returns.
+         * Non-blocking: the caller uses the event from endTransaction() to check for completion
+         * before reading the published counts or calling applyPublishedLengths().
          */
-        void publish()
+        void enqueuePublish()
         {
-            eventSystem::startTransaction(eventSystem::getTransactionEvent());
             Environment<>::get().Factory().createTaskPublishExchangeCounters(counters);
-            eventSystem::endTransaction().waitForFinished();
-            applyPublishedLengths();
         }
 
         /** Stamp the published counters as the logical sizes of the transport buffers.
