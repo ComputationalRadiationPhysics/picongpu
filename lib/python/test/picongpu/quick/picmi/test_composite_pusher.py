@@ -43,6 +43,18 @@ def _converted_species(sim, species):
     return sim.get_as_pypicongpu().species[0]
 
 
+def _species_pushers(node):
+    """Yield every serialised species' ``pusher`` value in a rendering context."""
+    if isinstance(node, dict):
+        if "pusher" in node and "name" in node:
+            yield node["pusher"]
+        for value in node.values():
+            yield from _species_pushers(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _species_pushers(value)
+
+
 class TestCompositePusherModel(TestCase):
     def test_first_match_expansion(self):
         # The documented example: Boris wins at 0, 3, 6, 9, 12.
@@ -146,6 +158,27 @@ class TestCompositePusherRendering(TestCase):
         self.assertNotIn("pusher_schedule", dumped)
         self.assertEqual([stage["pusher"] for stage in dumped["pusher"]["stages"]], ["Boris", "Vay", "Free"])
         self.assertEqual(len(dumped["pusher"]["stages"]), 3)
+
+    def test_every_species_reference_carries_the_composite(self):
+        # Init operations and other secondary references are translated without
+        # a step count.  They must still serialise the same single composite
+        # pusher as the species definition, not a scalar fallback.
+        sim = _sim(max_steps=13)
+        sim.add_species(
+            Species(
+                particle_type="electron",
+                initial_distribution=picmi.UniformDistribution(density=1.0e24),
+                method=self._composite(),
+            ),
+            picmi.PseudoRandomLayout(n_macroparticles_per_cell=1),
+        )
+        dumped = sim.get_as_pypicongpu().model_dump(mode="json")
+        pushers = list(_species_pushers(dumped))
+        self.assertGreater(len(pushers), 1)  # species definition + init operations
+        for pusher in pushers:
+            with self.subTest(pusher=pusher):
+                self.assertIsInstance(pusher, dict)
+                self.assertIn("stages", pusher)
 
     def test_single_entry_is_folded_to_scalar(self):
         converted = _converted_species(

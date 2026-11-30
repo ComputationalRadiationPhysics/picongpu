@@ -8,6 +8,7 @@ License: GPLv3+
 import re
 import warnings
 from collections.abc import Mapping
+from contextlib import contextmanager
 from types import MappingProxyType
 from typing import Any, ClassVar
 
@@ -310,6 +311,13 @@ class Species(PICMI_Species):
     # For now, we add them to all species. Refinements might be necessary in the future.
     _requirements: list[Any] = PrivateAttr(default_factory=lambda: [Position(), Weighting(), Momentum()])
 
+    # Transient: the composite pusher resolved for the current Simulation
+    # translation, so that secondary translations (init operations, diagnostics,
+    # collisions) that run without a step count serialise the same single
+    # pusher instead of falling back to a scalar default.  Set and cleared by
+    # ``pusher_translation``.
+    _pusher_override: Pusher | PyPIConGPUCompositePusher | None = PrivateAttr(default=None)
+
     @field_validator("method")
     @classmethod
     def _validate_method(cls, value):
@@ -409,19 +417,30 @@ class Species(PICMI_Species):
         """Translate ``method`` to the backend's pusher variant.
 
         A step-dependent ``CompositePusher`` is validated and resolved against
-        the simulation's step count here.  Other translation sites (diagnostics,
-        collisions) translate a species for their own, pusher-independent
-        purposes and pass ``num_steps=None``; they keep the backend-default
-        scalar pusher instead of embedding an unresolvable schedule.  The
+        the simulation's step count here.  During one Simulation translation the
+        result is cached in ``_pusher_override`` so that secondary translations
+        (init operations, diagnostics, collisions) that run without a step count
+        serialise the same single pusher.  Outside such a translation a missing
+        step count falls back to the backend-default scalar pusher.  The
         authoritative step-coverage validation therefore runs when the
-        Simulation translates its own species list.
+        Simulation translates its species.
         """
         if isinstance(self.method, CompositePusher):
+            if self._pusher_override is not None:
+                return self._pusher_override
             if num_steps is None:
                 return Pusher.Boris
             self.method.validate(num_steps)
             return self.method.get_as_pypicongpu(num_steps)
         return _lookup("pusher method", _PUSHER_BY_NAME, self.method or "Boris")
+
+    def _prepare_pusher_translation(self, num_steps: int | None) -> None:
+        if isinstance(self.method, CompositePusher) and num_steps is not None:
+            self.method.validate(num_steps)
+            self._pusher_override = self.method.get_as_pypicongpu(num_steps)
+
+    def _finish_pusher_translation(self) -> None:
+        self._pusher_override = None
 
     def _resolved_particle_shape(self, default_particle_shape: str | None = None) -> str:
         # An unset species shape falls back to the shape supplied by the owning
@@ -496,6 +515,25 @@ class Species(PICMI_Species):
     def register_requirements(self, requirements):
         for requirement in requirements:
             self._requirements = resolving_add(requirement, self._requirements)
+
+
+@contextmanager
+def pusher_translation(species, num_steps):
+    """Resolve composite pushers for every translation within one Simulation.
+
+    Secondary translations (initialisation operations, diagnostics, collisions)
+    call ``Species.get_as_pypicongpu()`` without the step count.  Resolve the
+    composite pusher once here so all of them serialise the same single pusher
+    as the authoritative species definition, then clear the transient state.
+    """
+    composite_species = [one for one in species if isinstance(one.method, CompositePusher)]
+    try:
+        for one in composite_species:
+            one._prepare_pusher_translation(num_steps)
+        yield
+    finally:
+        for one in composite_species:
+            one._finish_pusher_translation()
 
 
 def particle_type_requirements(particle_type):
