@@ -43,9 +43,9 @@ electrons = picmi.Species(
     method=picmi.CompositePusher(
         {
             # free-streaming for the first 100 steps (steps 0..99) ...
-            picmi.diagnostics.TimeStepSpec[:99]("steps"): "free-streaming",
+            picmi.diagnostics.TS[:99]("steps"): "free-streaming",
             # ... then Boris for every remaining step
-            picmi.diagnostics.TimeStepSpec[100:]("steps"): "Boris",
+            picmi.diagnostics.TS[100:]("steps"): "Boris",
         }
     ),
 )
