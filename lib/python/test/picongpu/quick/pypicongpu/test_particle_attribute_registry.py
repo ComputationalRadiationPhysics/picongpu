@@ -6,8 +6,8 @@ License: GPLv3+
 """
 
 import re
-from pathlib import Path
 
+from picongpu import core
 from picongpu.pypicongpu.species.attribute.registry import ATTRIBUTE_REGISTRY
 
 # ``totalCellIdx`` is a real stored identifier but deliberately not functor-
@@ -21,16 +21,8 @@ from picongpu.pypicongpu.species.attribute.registry import ATTRIBUTE_REGISTRY
 OPENPMD_PLUGIN_MANAGED_IDENTIFIERS = frozenset({"totalCellIdx"})
 
 
-def _repository_root() -> Path:
-    for parent in Path(__file__).resolve().parents:
-        candidate = parent / "include" / "picongpu" / "param" / "speciesAttributes.param"
-        if candidate.exists():
-            return parent
-    raise RuntimeError("Could not locate the PIConGPU source checkout.")
-
-
-_ATTRIBUTES_PARAM = _repository_root() / "include" / "picongpu" / "param" / "speciesAttributes.param"
-_ATTRIBUTES_UNITLESS = _repository_root() / "include" / "picongpu" / "unitless" / "speciesAttributes.unitless"
+_ATTRIBUTES_PARAM = core.path("include") / "picongpu" / "param" / "speciesAttributes.param"
+_ATTRIBUTES_UNITLESS = core.path("include") / "picongpu" / "unitless" / "speciesAttributes.unitless"
 
 # The type may itself contain commas inside template argument lists, so match a
 # sequence of non-comma tokens and balanced angle/parenthesis groups.
