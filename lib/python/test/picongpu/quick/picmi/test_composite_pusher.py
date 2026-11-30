@@ -58,7 +58,7 @@ class TestCompositePusherModel(TestCase):
         step_to_name = {
             step: next(
                 name
-                for (slices, _official_name), name in zip(entries, (n for _, n in pusher._items))
+                for (slices, _official_name), (_, name) in zip(entries, pusher.items())
                 if any(s[0] <= step and (s[1] == -1 or step <= s[1]) and (step - s[0]) % s[2] == 0 for s in slices)
             )
             for step in range(13)
@@ -81,7 +81,16 @@ class TestCompositePusherModel(TestCase):
                 12: "Boris",
             },
         )
-        self.assertEqual([name for _, name in pusher._items], ["Boris", "Vay", "free-streaming"])
+        self.assertEqual([name for _, name in pusher.items()], ["Boris", "Vay", "free-streaming"])
+
+    def test_items_is_a_method_over_the_schedule(self):
+        pusher = CompositePusher({TS[::3]("steps"): "Boris", TS[1::3]("steps"): "Vay"})
+        self.assertEqual(len(pusher.items()), 2)
+        self.assertEqual([name for _, name in pusher.items()], ["Boris", "Vay"])
+        # The schedule is an ordered mapping from TimeStepSpec instances, not a
+        # rendered list; pydantic validates it through the before-validator.
+        self.assertEqual(len(pusher.schedule), 2)
+        self.assertTrue(all(isinstance(spec, TS) for spec in pusher.schedule))
 
     def test_scalar_method_still_works(self):
         converted = _converted_species(_sim(), Species(particle_type="electron", method="Boris"))
@@ -118,10 +127,25 @@ class TestCompositePusherRendering(TestCase):
         )
         # two generated activation functors (N-1 for N=3 stages)
         self.assertEqual(converted.pusher_activation_declaration.count("struct "), 2)
-        # generated names follow the <name>_<uuid hex> convention
-        self.assertIn("PusherActivation_", converted.pusher_activation_declaration)
+        # generated names are deterministic: derived from the species name and
+        # the stage index, with no random/uuid component.
+        self.assertIn("PusherActivation_electron_0", converted.pusher_activation_declaration)
+        self.assertIn("PusherActivation_electron_1", converted.pusher_activation_declaration)
         # standalone functor must not derive from the composite base
         self.assertNotIn("particlePusherComposite::Push", converted.pusher_activation_declaration)
+
+    def test_metadata_carries_one_composite_pusher(self):
+        # The composite is a first-class pusher variant: metadata has a single
+        # ``pusher`` object carrying the schedule, not a scalar pusher plus a
+        # separate ``pusher_schedule`` side channel.
+        converted = _converted_species(
+            _sim(max_steps=13),
+            Species(particle_type="electron", method=self._composite()),
+        )
+        dumped = converted.model_dump(mode="json")
+        self.assertNotIn("pusher_schedule", dumped)
+        self.assertEqual([stage["pusher"] for stage in dumped["pusher"]["stages"]], ["Boris", "Vay", "Free"])
+        self.assertEqual(len(dumped["pusher"]["stages"]), 3)
 
     def test_single_entry_is_folded_to_scalar(self):
         converted = _converted_species(
@@ -138,7 +162,8 @@ class TestCompositePusherRendering(TestCase):
             sim.write_input_file(Path(tmp) / "setup")
             content = (Path(tmp) / "setup" / "include" / "picongpu" / "param" / "speciesDefinition.param").read_text()
         self.assertIn("particles::pusher::Composite<", content)
-        self.assertIn("struct PusherActivation_", content)
+        self.assertIn("struct PusherActivation_electron_0", content)
+        self.assertIn("struct PusherActivation_electron_1", content)
         self.assertIn("currentStep", content)
 
 
@@ -149,13 +174,32 @@ class TestCompositePusherValidation(TestCase):
         with self.assertRaises(ValueError):
             pusher.validate(4)
 
+    def test_coverage_is_validated_at_simulation_translation(self):
+        # The step count is only known when the Simulation is translated, so the
+        # coverage check runs there (not in a field validator).
+        sim = _sim(max_steps=4)
+        sim.add_species(Species(particle_type="electron", method=CompositePusher({TS[1:]("steps"): "Boris"})), None)
+        with self.assertRaises(ValueError):
+            sim.get_as_pypicongpu()
+
     def test_single_entry_allowed(self):
         CompositePusher({TS[:]("steps"): "Boris"}).validate(4)
 
-    def test_seconds_unit_key_is_rejected(self):
-        pusher = CompositePusher({TS[:]("seconds"): "Boris"})
+    def test_seconds_unit_key_is_rejected_structurally(self):
+        # The unit is structural (it does not need the step count), so the
+        # before-validator rejects it already at construction time.
         with self.assertRaises(ValueError):
-            pusher.validate(4)
+            CompositePusher({TS[:]("seconds"): "Boris"})
+
+    def test_non_TimeStepSpec_key_is_rejected(self):
+        with self.assertRaises(ValueError):
+            CompositePusher({42: "Boris"})
+
+    def test_mapping_and_nonempty_are_required(self):
+        with self.assertRaises(ValueError):
+            CompositePusher(schedule=[])
+        with self.assertRaises(ValueError):
+            CompositePusher(schedule={})
 
     def test_adjacent_end_overlap_warns_with_fix(self):
         pusher = CompositePusher({TS[:5]("steps"): "Boris", TS[5:]("steps"): "Vay"})
