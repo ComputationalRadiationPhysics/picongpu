@@ -267,6 +267,11 @@ ISAAC
 - *from source:* build the *in situ library* and its dependencies as described in `ISAAC's INSTALL.md <https://github.com/ComputationalRadiationPhysics/isaac/blob/dev/INSTALL.md>`_
 - *environment:* set environment variable ``CMAKE_PREFIX_PATH`` for each dependency and the ISAAC in situ library
 
+.. note::
+
+  Don't forget, to add ISAAC and its dependencies to your :ref:`picongpu.profile <install-profile>`.
+  Else, they might get detected during compilation of PIConGPU but not when running from a slurm job, and result in cryptic errors during runtime.
+
 FFTW3
 """""
 - required for Shadowgraphy plugin
