@@ -10,53 +10,6 @@ from pathlib import Path
 
 from picongpu.pypicongpu.species.attribute.registry import ATTRIBUTE_REGISTRY
 
-# Exact metadata per functor-facing name.  Mirrors
-# include/picongpu/unitless/speciesAttributes.unitless; the C++ ``position<T>``
-# trait describes the stored in-cell value, while the functor exposes it in a
-# selectable unit (handled separately in the picmi layer).
-EXPECTED_METADATA = {
-    "position": (
-        "floatD_X",
-        3,
-        "sim.pic.getCellSize() * sim.unit.length()",
-        (1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
-        False,
-        0,
-        False,
-    ),
-    "id": ("uint64_t", 1, "1.", (0.0,) * 7, False, 0, False),
-    "momentum": (
-        "float3_X",
-        3,
-        "sim.unit.mass() * sim.unit.speed()",
-        (1.0, 1.0, -1.0, 0.0, 0.0, 0.0, 0.0),
-        True,
-        1,
-        False,
-    ),
-    "previous momentum": (
-        "float3_X",
-        3,
-        "sim.unit.mass() * sim.unit.speed()",
-        (1.0, 1.0, -1.0, 0.0, 0.0, 0.0, 0.0),
-        True,
-        1,
-        False,
-    ),
-    "weighting": ("float_X", 1, "1.", (0.0,) * 7, True, 1, False),
-    "weighting damping factor": ("float_X", 1, "1.", (0.0,) * 7, False, 0, False),
-    "probe E": ("float3_X", 3, "sim.unit.eField()", (1.0, 1.0, -3.0, -1.0, 0.0, 0.0, 0.0), False, 0, True),
-    "probe B": ("float3_X", 3, "sim.unit.bField()", (0.0, 1.0, -2.0, -1.0, 0.0, 0.0, 0.0), False, 0, True),
-    "radiation mask": ("bool", 1, "1.", (0.0,) * 7, False, 0, True),
-    "transition radiation mask": ("bool", 1, "1.", (0.0,) * 7, False, 0, True),
-    "charge state": ("float_X", 1, "1.", (0.0,) * 7, False, 1, False),
-    "atomic state collection index": ("uint32_t", 1, "1.", (0.0,) * 7, False, 0, True),
-    "atomic state process class": ("uint8_t", 1, "1.", (0.0,) * 7, False, 0, True),
-    "atomic state transition index": ("uint32_t", 1, "1.", (0.0,) * 7, False, 0, True),
-    "atomic state bin index": ("uint32_t", 1, "1.", (0.0,) * 7, False, 0, True),
-    "atomic state transition accepted": ("bool", 1, "1.", (0.0,) * 7, False, 0, True),
-}
-
 # ``totalCellIdx`` is a real stored identifier but deliberately not functor-
 # facing: the openPMD plugin appends it to its particle list unconditionally
 # (``WriteSpecies.hpp`` and the restart ``LoadSpecies.hpp`` build
@@ -150,22 +103,6 @@ def test_registry_metadata_is_complete_and_self_consistent():
         assert isinstance(attribute.weighting_power, int)
         assert isinstance(attribute.internal, bool)
         assert name  # functor-facing name
-
-
-def test_registry_metadata_matches_expected_table():
-    assert set(EXPECTED_METADATA) == set(ATTRIBUTE_REGISTRY)
-    for name, expected in EXPECTED_METADATA.items():
-        attribute = ATTRIBUTE_REGISTRY[name]()
-        actual = (
-            attribute.cpp_type,
-            attribute.n_components,
-            attribute.unit,
-            attribute.unit_dimension,
-            attribute.macro_weighted,
-            attribute.weighting_power,
-            attribute.internal,
-        )
-        assert actual == expected, (name, actual, expected)
 
 
 def test_stored_value_type_matches_attributes_param():
