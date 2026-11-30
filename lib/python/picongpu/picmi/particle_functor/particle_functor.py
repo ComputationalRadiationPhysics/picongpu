@@ -22,7 +22,11 @@ from picongpu.pypicongpu.particle_functor import (
 from picongpu.pypicongpu.rendering.pmaccprinter import PMAccPrinter
 from picongpu.pypicongpu.species.attribute.attribute import Attribute
 from picongpu.pypicongpu.species.attribute.position import POSITION_ACCESS_UNITS
-from picongpu.pypicongpu.species.attribute.registry import ATTRIBUTE_REGISTRY, DERIVED_ACCESSORS
+from picongpu.pypicongpu.species.attribute.registry import (
+    DERIVED_ACCESSORS,
+    attribute_class,
+    attribute_for_name,
+)
 from picongpu.pypicongpu.species.attribute.weighting import Weighting
 from picongpu.pypicongpu.util import alt, decorating_class, is_iterable
 
@@ -41,8 +45,9 @@ def _attribute_name(attribute):
 def _attribute_spec(attribute):
     """Return the registry/derived descriptor for an attribute-map value."""
     name = _attribute_name(attribute)
-    if name in ATTRIBUTE_REGISTRY:
-        return ATTRIBUTE_REGISTRY[name]()
+    spec = attribute_for_name(name)
+    if spec is not None:
+        return spec
     derived = DERIVED_ACCESSORS.get(name)
     return None if derived is None else _DerivedSpec(name, **derived)
 
@@ -438,7 +443,7 @@ class ParticleFunctor(BaseModel):
         requirements = set()
         for value in attribute_map.values():
             name = _attribute_name(value)
-            cls = ATTRIBUTE_REGISTRY.get(name) or _ATTRIBUTE_BY_DERIVED_NAME.get(name)
+            cls = attribute_class(name) or _ATTRIBUTE_BY_DERIVED_NAME.get(name)
             if cls is not None:
                 requirements.add(cls)
         return [attribute_type() for attribute_type in sorted(requirements, key=lambda cls: cls.__name__)]

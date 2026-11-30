@@ -94,3 +94,8 @@ def attribute_for_name(name: str):
     """Instantiate the registered attribute for a functor-facing name."""
     cls = attribute_class(name)
     return None if cls is None else cls()
+
+
+def attribute_names() -> tuple[str, ...]:
+    """All functor-facing names of the registered stored attributes."""
+    return tuple(ATTRIBUTE_REGISTRY)

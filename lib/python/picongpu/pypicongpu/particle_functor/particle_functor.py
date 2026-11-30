@@ -13,7 +13,11 @@ from pydantic import BaseModel, BeforeValidator, computed_field, model_validator
 from picongpu.pypicongpu.particle_functor.translate_to_cpp_type import translate_to_cpp_type
 from picongpu.pypicongpu.particle_functor.rng_info import RNGInfo
 from picongpu.pypicongpu.particle_functor.unit_dimension import UnitDimension
-from picongpu.pypicongpu.species.attribute.registry import ATTRIBUTE_REGISTRY, DERIVED_ACCESSORS
+from picongpu.pypicongpu.species.attribute.registry import (
+    DERIVED_ACCESSORS,
+    attribute_for_name,
+    attribute_names,
+)
 from picongpu.pypicongpu.rendering.pmaccprinter import PMAccPrinter
 from picongpu.pypicongpu.rendering.renderedobject import RenderedObject
 from picongpu.pypicongpu.util import alt
@@ -200,16 +204,17 @@ def _fallback_accessor(name, mode, allow_unknown):
             f"{name!r} is only available in Binning functors because only they receive domainInfo; "
             f"it is not available in {mode} functors."
         )
-    if name in ATTRIBUTE_REGISTRY:
+    attribute = attribute_for_name(name)
+    if attribute is not None:
         # The natural-language key differs from the stored C++ identifier.
-        return by_bracket(ATTRIBUTE_REGISTRY[name]().cpp_identifier)
+        return by_bracket(attribute.cpp_identifier)
     if name in DERIVED_ACCESSORS:
         return by_bracket(name.replace(" ", "_"))
     if allow_unknown:
         # Custom templates may extend speciesAttributes.param with attributes the
         # Python registry does not know about.
         return by_bracket(name)
-    supported = ", ".join(sorted(ATTRIBUTE_REGISTRY))
+    supported = ", ".join(sorted(attribute_names()))
     raise ValueError(
         f"Unknown particle attribute {name!r} in {mode} functor. Supported stored attributes: {supported}. "
         "Unknown names are only allowed when a custom template directory is configured."
