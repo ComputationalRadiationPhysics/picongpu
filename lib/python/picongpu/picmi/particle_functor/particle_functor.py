@@ -21,6 +21,7 @@ from picongpu.pypicongpu.particle_functor import (
 )
 from picongpu.pypicongpu.rendering.pmaccprinter import PMAccPrinter
 from picongpu.pypicongpu.species.attribute.attribute import Attribute
+from picongpu.pypicongpu.species.attribute.position import POSITION_ACCESS_UNITS
 from picongpu.pypicongpu.species.attribute.registry import ATTRIBUTE_REGISTRY, DERIVED_ACCESSORS
 from picongpu.pypicongpu.species.attribute.weighting import Weighting
 from picongpu.pypicongpu.util import alt, decorating_class, is_iterable
@@ -88,19 +89,10 @@ def _weighting_power(attribute):
 # ``position`` is special: the same stored value is exposed in one of three
 # units, each with a different dimension and scalar ``getUnit()`` factor.
 # ``getUnit()`` returns a single float, so the (anisotropic) cell size cannot
-# be represented per axis; the factor assumes an isotropic cell.  This is the
-# scalar functor view of the per-axis stored-value traits in
-# ``pypicongpu.species.attribute.position.Position``.
-_POSITION_UNIT_METADATA = {
-    # in-cell/world cell indices: dimensionless
-    "cell": ((0.0,) * 7, "1."),
-    # already multiplied by the SI cell size: metres
-    "si": ((1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), "1."),
-    # multiplied by the PIC cell size: internal length units
-    "pic": ((1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), "sim.unit.length()"),
-}
-
-
+# be represented per axis; the factor assumes an isotropic cell.  The map
+# itself lives next to the stored-value traits in
+# ``pypicongpu.species.attribute.position`` so the documentation table can
+# render the same functor-facing view.
 def _position_unit(expression, attribute_map):
     """Unit keyword of an exact ``position`` access, or ``None``.
 
@@ -469,10 +461,10 @@ class ParticleFunctor(BaseModel):
         position_unit = _position_unit(functor_expression, attribute_map)
         if unit_dimension is None:
             if position_unit is not None:
-                unit_dimension = UnitDimension(list(_POSITION_UNIT_METADATA[position_unit][0]))
+                unit_dimension = UnitDimension(list(POSITION_ACCESS_UNITS[position_unit][0]))
                 self.unit_dimension = unit_dimension
                 if unit_factor is None:
-                    unit_factor = _POSITION_UNIT_METADATA[position_unit][1]
+                    unit_factor = POSITION_ACCESS_UNITS[position_unit][1]
             else:
                 unit_dimension = UnitDimension() if spec is None else UnitDimension(list(spec.unit_dimension))
                 self.unit_dimension = unit_dimension

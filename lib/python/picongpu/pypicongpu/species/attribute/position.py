@@ -7,6 +7,21 @@ License: GPLv3+
 
 from .attribute import Attribute
 
+# ``position`` is special: the same stored value is exposed in one of three
+# units, each with a different dimension and scalar ``getUnit()`` factor.
+# ``getUnit()`` returns a single float, so the (anisotropic) cell size cannot
+# be represented per axis; the factor assumes an isotropic cell.  This is the
+# scalar functor view of the per-axis stored-value traits below.  The functor
+# implementation and the generated documentation table both read this map.
+POSITION_ACCESS_UNITS = {
+    # in-cell/world cell indices: dimensionless
+    "cell": ((0.0,) * 7, "1."),
+    # already multiplied by the SI cell size: metres
+    "si": ((1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), "1."),
+    # multiplied by the PIC cell size: internal length units
+    "pic": ((1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), "sim.unit.length()"),
+}
+
 
 class Position(Attribute):
     """
@@ -17,8 +32,8 @@ class Position(Attribute):
     ``speciesAttributes.unitless``): length, with a per-axis SI factor.  A
     ``getUnit()`` expression is a scalar, so a functor access cannot use this
     directly; its per-access units (``cell``/``si``/``pic``) are defined in
-    ``picmi.particle_functor._POSITION_UNIT_METADATA``.  Keep both in sync:
-    this class describes the stored value, the map the functor view.
+    :data:`POSITION_ACCESS_UNITS`, which describes the functor view of this
+    stored value.
     """
 
     picongpu_name: str = "position<position_pic>"
