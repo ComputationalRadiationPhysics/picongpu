@@ -123,7 +123,7 @@ class CompositePusher(BaseModel):
     instances to pusher names.  The first matching specification wins, so the
     order matters::
 
-        CompositePusher({
+        CompositePusher(schedule={
             TimeStepSpec[::3]("steps"): "Boris",
             TimeStepSpec[:5]("steps"): "Vay",
             TimeStepSpec[6:]("steps"): "free-streaming",
@@ -150,7 +150,8 @@ class CompositePusher(BaseModel):
     ``"steps"`` unit) run as a pydantic before-validator.  Coverage needs the
     simulation's step count, which is only known when the owning
     :class:`~picongpu.picmi.simulation.Simulation` is translated, so that check
-    is the explicit :meth:`validate` method rather than a field validator.
+    is the explicit :meth:`every_step_has_a_pusher` method rather than a field
+    validator.
     """
 
     schedule: dict[TimeStepSpec, str] = Field(
@@ -159,13 +160,6 @@ class CompositePusher(BaseModel):
     )
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
-
-    def __init__(self, schedule: Mapping[TimeStepSpec, str] | None = None, **data):
-        # Accept the documented positional shorthand ``CompositePusher({...})``;
-        # the mapping itself is validated by the before-validator below.
-        if schedule is not None:
-            data.setdefault("schedule", schedule)
-        super().__init__(**data)
 
     @field_validator("schedule", mode="before")
     @classmethod
@@ -207,7 +201,7 @@ class CompositePusher(BaseModel):
             ]
         )
 
-    def validate(self, num_steps: int) -> None:
+    def every_step_has_a_pusher(self, num_steps: int) -> None:
         """Check that every step in ``[0, num_steps)`` is claimed by exactly one entry."""
         entries = self._resolved_entries(num_steps)
         for step in range(num_steps):
@@ -298,7 +292,7 @@ class Species(PICMI_Species):
         description="Particle shape used for deposition and gather. If not specified, the value from the "
         "Simulation object will be used. Other values maybe specified that are code dependent.",
     )
-    method: "str | CompositePusher | None" = Field(
+    method: str | CompositePusher | None = Field(
         None,
         description="The particle advance method to use. Code-specific method can be specified using "
         "'other:<method>'. The default is code dependent. Must be one of 'Boris', 'Vay', "
@@ -430,13 +424,13 @@ class Species(PICMI_Species):
                 return self._pusher_override
             if num_steps is None:
                 return Pusher.Boris
-            self.method.validate(num_steps)
+            self.method.every_step_has_a_pusher(num_steps)
             return self.method.get_as_pypicongpu(num_steps)
         return _lookup("pusher method", _PUSHER_BY_NAME, self.method or "Boris")
 
     def _prepare_pusher_translation(self, num_steps: int | None) -> None:
         if isinstance(self.method, CompositePusher) and num_steps is not None:
-            self.method.validate(num_steps)
+            self.method.every_step_has_a_pusher(num_steps)
             self._pusher_override = self.method.get_as_pypicongpu(num_steps)
 
     def _finish_pusher_translation(self) -> None:

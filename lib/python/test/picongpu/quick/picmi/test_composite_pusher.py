@@ -59,13 +59,13 @@ class TestCompositePusherModel(TestCase):
     def test_first_match_expansion(self):
         # The documented example: Boris wins at 0, 3, 6, 9, 12.
         pusher = CompositePusher(
-            {
+            schedule={
                 TS[::3]("steps"): "Boris",
                 TS[:5]("steps"): "Vay",
                 TS[6:]("steps"): "free-streaming",
             }
         )
-        pusher.validate(13)
+        pusher.every_step_has_a_pusher(13)
         entries = pusher._resolved_entries(13)
         step_to_name = {
             step: next(
@@ -96,7 +96,7 @@ class TestCompositePusherModel(TestCase):
         self.assertEqual([name for _, name in pusher.items()], ["Boris", "Vay", "free-streaming"])
 
     def test_items_is_a_method_over_the_schedule(self):
-        pusher = CompositePusher({TS[::3]("steps"): "Boris", TS[1::3]("steps"): "Vay"})
+        pusher = CompositePusher(schedule={TS[::3]("steps"): "Boris", TS[1::3]("steps"): "Vay"})
         self.assertEqual(len(pusher.items()), 2)
         self.assertEqual([name for _, name in pusher.items()], ["Boris", "Vay"])
         # The schedule is an ordered mapping from TimeStepSpec instances, not a
@@ -119,7 +119,7 @@ class TestCompositePusherModel(TestCase):
 class TestCompositePusherRendering(TestCase):
     def _composite(self):
         return CompositePusher(
-            {
+            schedule={
                 TS[::3]("steps"): "Boris",
                 TS[:5]("steps"): "Vay",
                 TS[6:]("steps"): "free-streaming",
@@ -183,7 +183,7 @@ class TestCompositePusherRendering(TestCase):
     def test_single_entry_is_folded_to_scalar(self):
         converted = _converted_species(
             _sim(max_steps=5),
-            Species(particle_type="electron", method=CompositePusher({TS[:]("steps"): "Boris"})),
+            Species(particle_type="electron", method=CompositePusher(schedule={TS[:]("steps"): "Boris"})),
         )
         self.assertEqual(converted.pusher_cpp, "particles::pusher::Boris")
         self.assertEqual(converted.pusher_activation_declaration, "")
@@ -203,30 +203,32 @@ class TestCompositePusherRendering(TestCase):
 class TestCompositePusherValidation(TestCase):
     def test_unmapped_step_is_hard_error(self):
         # step 0 is unclaimed (spec starts at 1); must be rejected.
-        pusher = CompositePusher({TS[1:]("steps"): "Boris"})
+        pusher = CompositePusher(schedule={TS[1:]("steps"): "Boris"})
         with self.assertRaises(ValueError):
-            pusher.validate(4)
+            pusher.every_step_has_a_pusher(4)
 
     def test_coverage_is_validated_at_simulation_translation(self):
         # The step count is only known when the Simulation is translated, so the
         # coverage check runs there (not in a field validator).
         sim = _sim(max_steps=4)
-        sim.add_species(Species(particle_type="electron", method=CompositePusher({TS[1:]("steps"): "Boris"})), None)
+        sim.add_species(
+            Species(particle_type="electron", method=CompositePusher(schedule={TS[1:]("steps"): "Boris"})), None
+        )
         with self.assertRaises(ValueError):
             sim.get_as_pypicongpu()
 
     def test_single_entry_allowed(self):
-        CompositePusher({TS[:]("steps"): "Boris"}).validate(4)
+        CompositePusher(schedule={TS[:]("steps"): "Boris"}).every_step_has_a_pusher(4)
 
     def test_seconds_unit_key_is_rejected_structurally(self):
         # The unit is structural (it does not need the step count), so the
         # before-validator rejects it already at construction time.
         with self.assertRaises(ValueError):
-            CompositePusher({TS[:]("seconds"): "Boris"})
+            CompositePusher(schedule={TS[:]("seconds"): "Boris"})
 
     def test_non_TimeStepSpec_key_is_rejected(self):
         with self.assertRaises(ValueError):
-            CompositePusher({42: "Boris"})
+            CompositePusher(schedule={42: "Boris"})
 
     def test_mapping_and_nonempty_are_required(self):
         with self.assertRaises(ValueError):
@@ -235,28 +237,28 @@ class TestCompositePusherValidation(TestCase):
             CompositePusher(schedule={})
 
     def test_adjacent_end_overlap_warns_with_fix(self):
-        pusher = CompositePusher({TS[:5]("steps"): "Boris", TS[5:]("steps"): "Vay"})
+        pusher = CompositePusher(schedule={TS[:5]("steps"): "Boris", TS[5:]("steps"): "Vay"})
         with pytest.warns(UserWarning, match="make them disjoint"):
-            pusher.validate(8)
+            pusher.every_step_has_a_pusher(8)
 
     def test_disjoint_adjacent_does_not_warn(self):
-        pusher = CompositePusher({TS[:4]("steps"): "Boris", TS[5:]("steps"): "Vay"})
+        pusher = CompositePusher(schedule={TS[:4]("steps"): "Boris", TS[5:]("steps"): "Vay"})
         with warnings.catch_warnings(record=True) as record:
             warnings.simplefilter("always")
-            pusher.validate(8)
+            pusher.every_step_has_a_pusher(8)
         self.assertEqual(len(record), 0)
 
     def test_non_end_overlap_is_silent(self):
         # Both claim step 2, but it is not a shared interval end.
-        pusher = CompositePusher({TS[::2]("steps"): "Boris", TS[:]("steps"): "Vay"})
+        pusher = CompositePusher(schedule={TS[::2]("steps"): "Boris", TS[:]("steps"): "Vay"})
         with warnings.catch_warnings(record=True) as record:
             warnings.simplefilter("always")
-            pusher.validate(6)
+            pusher.every_step_has_a_pusher(6)
         self.assertEqual(len(record), 0)
 
     def test_interleaved_periodic_schedule_covers_everything(self):
-        pusher = CompositePusher({TS[::2]("steps"): "Boris", TS[1::2]("steps"): "Vay"})
-        pusher.validate(10)
+        pusher = CompositePusher(schedule={TS[::2]("steps"): "Boris", TS[1::2]("steps"): "Vay"})
+        pusher.every_step_has_a_pusher(10)
 
     def test_composite_is_rejected_on_scalar_method_path(self):
         # A plain scalar method cannot be a CompositePusher (guarded by the type/tag).
@@ -265,4 +267,4 @@ class TestCompositePusherValidation(TestCase):
 
     def test_unknown_pusher_name_in_composite_is_rejected(self):
         with self.assertRaises(ValueError):
-            CompositePusher({TS[:]("steps"): "other:SomeUnknownPusher"}).validate(4)
+            CompositePusher(schedule={TS[:]("steps"): "other:SomeUnknownPusher"}).every_step_has_a_pusher(4)

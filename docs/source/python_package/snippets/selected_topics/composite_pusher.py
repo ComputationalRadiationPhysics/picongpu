@@ -41,7 +41,7 @@ electrons = picmi.Species(
     particle_type="electron",
     initial_distribution=plasma,
     method=picmi.CompositePusher(
-        {
+        schedule={
             # free-streaming for the first 100 steps (steps 0..99) ...
             picmi.diagnostics.TS[:99]("steps"): "free-streaming",
             # ... then Boris for every remaining step

@@ -60,7 +60,7 @@ SWITCHED_SPECIES = Species(
     particle_type="electron",
     initial_distribution=UniformDistribution(density=1.0e24),
     method=CompositePusher(
-        {
+        schedule={
             TS[: SWITCH_STEP - 1]("steps"): "free-streaming",
             TS[SWITCH_STEP:]("steps"): "Boris",
         }
