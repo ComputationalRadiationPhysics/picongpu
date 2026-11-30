@@ -122,19 +122,20 @@ The ``particle`` argument provides access to the particle's attributes
 through ``particle.get("...")``:
 
 * ``"position"``:
-  a 3D vector; the keyword arguments ``origin``
-  (``"total"`` (default), ``"local"``, ``"global"``,
-  ``"moving_window"`` or ``"local_with_guards"``),
-  ``precision`` (``"cell"`` (default) or ``"sub_cell"``)
-  and ``unit`` (``"cell"`` (default), ``"pic"`` or ``"si"``)
-  select the reference frame, the resolution and the units.
-  (``"cell"`` is only available as an ``origin`` for derived-field and
-  filter functors, not for binning functors.)
-  With ``unit="cell"`` the value is a dimensionless cell coordinate,
-  ``unit="si"`` is already converted to metres, and ``unit="pic"`` is in
-  internal PIConGPU length units.  The generated ``getUnit()`` is a single
-  scalar, so for ``"pic"`` it assumes an isotropic cell size; anisotropic
-  cells are not represented per axis.
+  a 3D vector.  Its keyword arguments select the reference frame, the
+  resolution and the units:
+
+  * ``origin``: ``"total"`` (default), ``"local"``, ``"global"``,
+    ``"moving_window"`` or ``"local_with_guards"``.
+    (``"cell"`` is only available as an ``origin`` for derived-field and
+    filter functors, not for binning functors.)
+  * ``precision``: ``"cell"`` (default) or ``"sub_cell"``.
+  * ``unit``: ``"cell"`` (default), ``"pic"`` or ``"si"``.
+    With ``unit="cell"`` the value is a dimensionless cell coordinate,
+    ``unit="si"`` is already converted to metres, and ``unit="pic"`` is in
+    internal PIConGPU length units.  The generated ``getUnit()`` is a single
+    scalar, so for ``"pic"`` it assumes an isotropic cell size; anisotropic
+    cells are not represented per axis.
 * ``"momentum"`` / ``"previous momentum"``:
   the 3D momentum (index it as
   ``px, py, pz = particle.get("momentum")``).
@@ -150,67 +151,27 @@ through ``particle.get("...")``:
   binning functors, because only they receive the required ``domainInfo``.
 
 All remaining functor-facing predefined stored attributes are available by
-their natural-language name.  Their value type, component count, unit and
-weighting scaling come from a hand-maintained Python registry that mirrors
+their natural-language name.  The table below is generated at
+documentation-build time from the Python registry
+(``pypicongpu.species.attribute.registry.ATTRIBUTE_REGISTRY``), which mirrors
 ``include/picongpu/param/speciesAttributes.param`` and
-``include/picongpu/unitless/speciesAttributes.unitless``.  The generated C++
-keeps the stored identifier (given in the notes):
+``include/picongpu/unitless/speciesAttributes.unitless``; the unit dimension is
+listed as the powers of the seven SI base units (L, M, T, I, Θ, N, J).  The
+generated C++ keeps the stored identifier (e.g. ``"id"`` is ``particleId`` and
+``"E"`` is ``probeE``).
 
-.. list-table::
-   :header-rows: 1
-
-   * - name
-     - value type
-     - notes
-   * - ``"id"``
-     - ``uint64_t``
-     - stored as ``particleId``; unique macroparticle identifier
-   * - ``"charge state"``
-     - ``float_X``
-     - stored as ``boundElectrons``; requires an ion species with element
-       atomic numbers (``atomicNumbers``, e.g. an element ``particle_type``
-       plus an ionization model)
-   * - ``"weighting damping factor"``
-     - ``float_X``
-     - optional raw damping factor (see ``"damped weighting"`` above)
-   * - ``"radiation mask"``, ``"transition radiation mask"``
-     - ``bool``
-     - **internal**: masks owned by the radiation plugins
-   * - ``"probe E"``, ``"probe B"``
-     - ``float3_X``
-     - **internal**: interpolated fields owned by the probe plugin
-   * - ``"atomic state collection index"``,
-       ``"atomic state process class"``, ``"atomic state transition index"``,
-       ``"atomic state bin index"``, ``"atomic state transition accepted"``
-     - ``uint32_t`` / ``uint8_t`` / ``bool``
-     - **internal**: atomic-physics bookkeeping
-
-.. note::
-
-   ``totalCellIdx`` is deliberately **not** exposed through ``particle.get``.
-   The openPMD plugin adds it to its particle list internally (for the
-   ``positionOffset`` conversion and restarts), so exposing it as a species
-   attribute would duplicate that entry and fail PIConGPU's
-   one-entry-per-attribute check.
+.. particle-attribute-table::
 
 The vector attributes (``position``, ``momentum``, ``"previous momentum"``,
-``"probe E"``, ``"probe B"``) return a plain tuple, so they can be
+``"E"``, ``"B"``) return a plain tuple, so they can be
 indexed or unpacked just like ``momentum`` (``x, y, z =
-particle.get("probe E")`` or ``ex = particle.get("probe E")[0]``); the tested
+particle.get("E")`` or ``ex = particle.get("E")[0]``); the tested
 example below uses the indexed form.
 
 A derived-field functor may also return the whole vector
-(``return particle.get("probe E")``); its return type is then the registry's
+(``return particle.get("E")``); its return type is then the registry's
 C++ vector type.  Binning and filter functors must reduce it to a scalar
 component.
-
-The aliases and flags from ``speciesAttributes.param`` are **not** particle
-attributes and are deliberately excluded: ``shape``, ``particlePusher``,
-``interpolation``, ``current``, ``synchrotron``, ``ionizers``,
-``ionizationEnergies``, ``atomicNumbers``, ``effectiveNuclearCharge``,
-``atomicPhysicsParticle``, ``massRatio``, ``chargeRatio``, ``densityRatio``,
-``exchangeMemCfg`` and ``boundaryCondition``.  Configure those through the
-species or diagnostic API instead.
 
 .. literalinclude:: ../snippets/selected_topics/particle_functors.py
    :language: python
@@ -354,14 +315,3 @@ which is also what you will find in the output files.
    ``"timestep"`` and ``"timestep size"`` are binning-only.  A functor that returns
    a whole vector from a binning axis or a filter, or uses a mode-invalid
    access, raises a Python error naming the offending attribute and mode.
-
-   Deep dive:
-   functors are compiled into the binary -- binning expressions as
-   ``ALPAKA_FN_ACC`` lambdas, derived attributes (file output) as
-   ``DINLINE`` call operators of generated functor structs -- in
-   ``binningSetup.param`` / ``fileOutput.param``
-   (see :ref:`the binning plugin documentation <usage-plugins-binningPlugin>`
-   for the underlying C++ implementation).
-   A functor that cannot be expressed in terms of the available
-   particle attributes will fail at input-file generation
-   with a message pointing at the offending expression.
