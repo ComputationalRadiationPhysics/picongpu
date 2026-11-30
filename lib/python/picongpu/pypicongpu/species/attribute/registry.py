@@ -14,9 +14,9 @@ that every stored ``value_identifier`` has exactly one entry (aliases and flags
 are excluded by construction).
 
 The generated C++ keeps the stored identifier, e.g. ``"id"`` -> ``particleId``,
-``"previous momentum"`` -> ``momentumPrev1``, ``"probe E"`` -> ``probeE`` and
-``"charge state"`` -> ``boundElectrons``.  ``position`` maps to
-``position<position_pic>``.
+``"previous momentum"`` -> ``momentumPrev1``, ``"E"`` -> ``probeE``,
+``"B"`` -> ``probeB`` and ``"charge state"`` -> ``boundElectrons``.
+``position`` maps to ``position<position_pic>``.
 
 Registering a plugin- or atomic-physics-internal attribute only allocates its
 storage on the species; it does not enable the consuming plugin and costs memory
@@ -54,8 +54,8 @@ ATTRIBUTE_REGISTRY: dict[str, type] = {
     "previous momentum": MomentumPrev1,
     "weighting": Weighting,
     "weighting damping factor": WeightingDampingFactor,
-    "probe E": ProbeE,
-    "probe B": ProbeB,
+    "E": ProbeE,
+    "B": ProbeB,
     "radiation mask": RadiationMask,
     "transition radiation mask": TransitionRadiationMask,
     "charge state": BoundElectrons,

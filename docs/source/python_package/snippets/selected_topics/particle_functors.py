@@ -100,7 +100,7 @@ def radiation_marked(particle: particle_functor.MacroParticle) -> bool:
 # (or return the whole vector from a derived field).
 @particle_functor.ParticleFunctor
 def probe_e_x(particle: particle_functor.MacroParticle):
-    return particle.get("probe E")[0]
+    return particle.get("E")[0]
 
 
 # END-EXTENDED-ATTRIBUTES
@@ -161,7 +161,7 @@ macroparticle_mass_dump = diagnostics.DerivedFieldDump(
 explicit_scale_dump = diagnostics.DerivedFieldDump(
     species=electrons, functor=explicit_scale, period=diagnostics.TS[::10]
 )
-# "probe E" is a vector attribute; index one component for the scalar derived field.
+# "E" is a vector attribute; index one component for the scalar derived field.
 probe_e_dump = diagnostics.DerivedFieldDump(species=radiating_electrons, functor=probe_e_x, period=diagnostics.TS[::10])
 
 simulation = picmi.Simulation(

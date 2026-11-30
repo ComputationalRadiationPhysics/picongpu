@@ -488,7 +488,7 @@ class TestRegisteredAttributeRendering(TestCase):
     def test_vector_probe_e_indexing_uses_structured_binding(self):
         @ParticleFunctor
         def e_x(particle: MacroParticle):
-            return particle.get("probe E")[1]
+            return particle.get("E")[1]
 
         rendered = render(e_x)
         self.assertEqual(rendered.return_type, "float_X")
@@ -503,7 +503,7 @@ class TestRegisteredAttributeRendering(TestCase):
     def test_vector_probe_b_structured_binding(self):
         @ParticleFunctor
         def b_y(particle: MacroParticle):
-            return particle.get("probe B")[1]
+            return particle.get("B")[1]
 
         rendered = render(b_y)
         self.assertEqual(rendered.functor_expression, "probeB_1")
@@ -513,7 +513,7 @@ class TestRegisteredAttributeRendering(TestCase):
     def test_whole_vector_return_uses_registry_type(self):
         @ParticleFunctor
         def e_vec(particle: MacroParticle):
-            return particle.get("probe E")
+            return particle.get("E")
 
         rendered = render(e_vec)
         self.assertEqual(rendered.return_type, "float3_X")
@@ -541,7 +541,7 @@ class TestRegisteredAttributeRendering(TestCase):
     def test_arbitrary_expression_falls_back_to_float(self):
         @ParticleFunctor
         def doubled(particle: MacroParticle):
-            return 2.0 * particle.get("probe E")[0]
+            return 2.0 * particle.get("E")[0]
 
         self.assertEqual(render(doubled).return_type, "float_X")
 
@@ -560,7 +560,7 @@ class TestRegisteredAttributeRequirements(TestCase):
 
         self.assertEqual(requirements_for("id"), [ParticleId()])
         self.assertEqual(requirements_for("radiation mask"), [RadiationMask()])
-        self.assertEqual(requirements_for("probe E"), [ProbeE()])
+        self.assertEqual(requirements_for("E"), [ProbeE()])
         self.assertEqual(requirements_for("weighting damping factor"), [WeightingDampingFactor()])
 
     def _render_species_definition(self, diagnostics):
@@ -613,7 +613,7 @@ class TestRegisteredAttributeRequirements(TestCase):
 
         @ParticleFunctor
         def e_x(particle: MacroParticle) -> float:
-            return particle.get("probe E")[0]
+            return particle.get("E")[0]
 
         rendered = self._render_species_definition(lambda species: [DerivedFieldDump(species=species, functor=e_x)])
         self.assertIn("probeE", rendered)
@@ -728,9 +728,9 @@ class TestRegisteredAttributeModeValidation(TestCase):
 
                 @ParticleFunctor
                 def f(particle: MacroParticle):
-                    return particle.get("probe E")
+                    return particle.get("E")
 
-                with self.assertRaisesRegex(ValueError, "whole vector attribute 'probe E'"):
+                with self.assertRaisesRegex(ValueError, "whole vector attribute 'E'"):
                     render(f, mode)
 
 
@@ -750,7 +750,7 @@ class TestRegisteredAttributeScaling(TestCase):
     def test_probe_e_is_not_rescaled(self):
         @ParticleFunctor
         def e_x(particle: PhysicalParticle):
-            return particle.get("probe E")[0]
+            return particle.get("E")[0]
 
         self.assertEqual(self._expression(e_x), "probeE_0")
 
