@@ -47,24 +47,24 @@ A possible addition for your submission ``tbg`` file could be ``--isaac.period 1
 
 The ISAAC Plugin has an :ref:`isaac.param <usage-params-plugins>`, which specifies which fields and particles are rendered.
 This can be edited, but an arbitrary amount of fields (in ISAAC called *sources*) can also be deactivated at runtime.
-At default, every field and every known particle species are rendered.
+By default, every field and every known particle species are rendered.
 
 Running and steering a simulation
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 First of all, you need to build and run the `ISAAC server <https://computationalradiationphysics.github.io/isaac/doc/server/index.html>`_ somewhere.
-On HPC systems, simply start the server on the head node, since it can be reached by all compute nodes (on which the PIConGPU clients will be running).
+On HPC systems, simply start the server on the head node, since it can be reached by all compute nodes (on which PIConGPU will be running).
 If the CPU time on the head node is limited, the server should be started from a dedicated CPU node.
 
 In both cases, the connection from a client on your local machine must be tunneled to the system with the running server, possibly with a proxy jump.
 You can follow the `Tunnel Guide <https://github.com/ComputationalRadiationPhysics/isaac/blob/dev/TUNNEL.md>`_,
 which has instructions for one or multiple proxy jumps for different operating systems.
 It also includes examples for tunneling to CPU nodes on the HZDR cluster **ROSI**.
-If the tunneling worked, you should be able to connect your client to the server.
+If the tunneling works, you should be able to connect your client to the server.
 
 After the server was set up, its address needs to be inserted into the cfg file of your simulation (see ``--isaac.url`` flag above).
 As the simulation usually runs in the same network as the server, you can just enter the name of the node (either compute node or head node) the server runs on.
-If the node is not accessible via name, its IP address can be entered instead (can be found out via ``ip addr``).
+If the node is not accessible via name, its IP address can be entered instead (can be found out by executing ``ip addr`` on the computer where the server runs).
 When the simulation starts, it should show up in the list of active visualizations in your client, like in the following screenshot of the default web client.
 
 .. image:: media/isaac_client1.png
