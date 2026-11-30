@@ -119,39 +119,24 @@ The imports used in this part of the page are:
    :end-before: END-PARTICLE-FUNCTOR
 
 The ``particle`` argument provides access to the particle's attributes
-through ``particle.get("...")``:
+through ``particle.get("...")``.  The predefined functor-facing attributes
+and their meanings are listed in the table below.
 
-* ``"position"``:
-  a 3D vector.  Its keyword arguments select the reference frame, the
-  resolution and the units:
+``"position"`` is the only accessor that takes additional keyword arguments,
+which select the reference frame, the resolution and the units:
 
-  * ``origin``: ``"total"`` (default), ``"local"``, ``"global"``,
-    ``"moving_window"`` or ``"local_with_guards"``.
-    (``"cell"`` is only available as an ``origin`` for derived-field and
-    filter functors, not for binning functors.)
-  * ``precision``: ``"cell"`` (default) or ``"sub_cell"``.
-  * ``unit``: ``"cell"`` (default), ``"pic"`` or ``"si"``.
-    With ``unit="cell"`` the value is a dimensionless cell coordinate,
-    ``unit="si"`` is already converted to metres, and ``unit="pic"`` is in
-    internal PIConGPU length units.  The generated ``getUnit()`` is a single
-    scalar, so for ``"pic"`` it assumes an isotropic cell size; anisotropic
-    cells are not represented per axis.
-* ``"momentum"`` / ``"previous momentum"``:
-  the 3D momentum (index it as
-  ``px, py, pz = particle.get("momentum")``).
-* ``"mass"``, ``"charge"``, ``"weighting"``:
-  the particle's mass, charge and statistical weight.
-* ``"gamma"``, ``"kinetic energy"``, ``"velocity"``:
-  derived quantities, computed from mass and momentum.
-* ``"damped weighting"``:
-  the weighting after applying the optional damping factor; the raw stored
-  factor is available separately as ``"weighting damping factor"``.
-* ``"timestep"`` / ``"timestep size"``:
-  the current iteration and the timestep size.  These are only available to
-  binning functors, because only they receive the required ``domainInfo``.
+* ``origin``: ``"total"`` (default), ``"local"``, ``"global"``,
+  ``"moving_window"`` or ``"local_with_guards"``.  ``"cell"`` is available
+  for derived-field and filter functors, not for binning functors.
+* ``precision``: ``"cell"`` (default) or ``"sub_cell"``.
+* ``unit``: ``"cell"`` (default), ``"pic"`` or ``"si"``.  The returned
+  quantity depends on this: ``"cell"`` is a dimensionless cell coordinate,
+  ``"si"`` is already converted to metres, and ``"pic"`` is in internal
+  PIConGPU length units.  The generated ``getUnit()`` is a single scalar, so
+  ``"pic"`` assumes an isotropic cell size; anisotropic cells are not
+  represented per axis.
 
-All remaining functor-facing predefined stored attributes are available by
-their natural-language name.  The table below is generated at
+The table is generated at
 documentation-build time from the Python registry
 (``pypicongpu.species.attribute.registry.ATTRIBUTE_REGISTRY``), which mirrors
 ``include/picongpu/param/speciesAttributes.param`` and
@@ -304,14 +289,3 @@ gives a "species" that contains only the selected particles:
 The name of the filtered species is
 ``<species name>_<filter name>``,
 which is also what you will find in the output files.
-
-.. note::
-
-   Mode restrictions are enforced when the input file is generated.  Binning
-   functors support ``origin`` values ``"total"``, ``"global"``, ``"local"``,
-   ``"moving_window"`` and ``"local_with_guards"`` (but not ``"cell"``);
-   derived-field functors support ``"local"`` and ``"cell"`` (they have no
-   total-origin offset); filter functors additionally support ``"total"``.
-   ``"timestep"`` and ``"timestep size"`` are binning-only.  A functor that returns
-   a whole vector from a binning axis or a filter, or uses a mode-invalid
-   access, raises a Python error naming the offending attribute and mode.
