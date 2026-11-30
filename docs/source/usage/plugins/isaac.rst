@@ -72,7 +72,7 @@ When the simulation starts, it should show up in the list of active visualizatio
    :alt: ISAAC web client showing list of available simulations
 
 When clicking on "Observe", the web client shows a window with the received images from the simulation.
-You can steer the camera of the active simulation by dragging it directly in the window or by using the controls on the right, as seen in this image:
+You can steer the camera of the active simulation by dragging it directly in the window or by using the controls on the right (if activated via "Show Controls"), as seen in this image:
 
 .. image:: media/isaac_client2.png
    :width: 700
@@ -88,7 +88,7 @@ The pipeline for rendering PIConGPU field data as a volume in ISAAC is shown in 
 .. image:: media/isaac_renderChain.svg
    :alt: Infographic about how settings affect render pipeline of a source in ISAAC.
 
-The usual workflow is to use the *Functor Chains* to transform your field data into the domain you want to visualize.
+The usual workflow is to use the *Functor Chains* to reduce your field data to a scalar field and transform it into the domain you want to visualize.
 A more thorough explanation of the Functor Chains follows in the next section.
 A *transfer function* is then used to map the field to the wanted colors and alpha values.
 This process can be done for every individual field and species.
@@ -99,6 +99,9 @@ Other render methods than just glowing gas volumes are also available:
   In this case, the slider determines at which threshold of the alpha value the surface is rendered.
 * Particle species can be rendered directly as sphere particles.
   The color of the particles represents their momentum.
+* 3D vector fields can be also displayed with the *vector field visualization method*.
+  This uses **Line Integral Convolution (LIC)** to visualize the flow of the field.
+  The flowing field itself is still rendered as glowing gas or iso-surfaces, but the direction of the vectors gets additionally visualized through motion.
 
 Functor Chains
 ^^^^^^^^^^^^^^
@@ -107,7 +110,12 @@ One of the most important features of ISAAC are the **Functor Chains**.
 As the domain of most sources (including fields) may not be suited for a direct rendering, the Functor Chains enable you to change the domain of your field source-wise.
 Only values in the range [0,1] are mapped to a unique color through the *transfer function*.
 Values outside this range are clamped to its boundaries, so the domain must be manipulated.
-A date will be read from the field, the Functor Chain applied, and **only the x-component** will then be used for the classification and later rendering of the scene.
+A date will be read from the field, the Functor Chain applied, and the x-component of the output will then be used for the classification and later rendering of the scene.
+
+.. note::
+  Only the first component of the Functor Chain output vector is used as input for the transfer function.
+  If another component is to be visualized, the Functor Chain must reduce the input vector to a scalar with the wanted component.
+  An example for such a Functor Chain is given below.
 
 Multiple functors can be applied successively with the pipe symbol ``|``.
 The number of maximum functors in a chain is by default limited to 3.
