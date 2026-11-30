@@ -201,8 +201,12 @@ class CompositePusher(BaseModel):
             ]
         )
 
-    def every_step_has_a_pusher(self, num_steps: int) -> None:
-        """Check that every step in ``[0, num_steps)`` is claimed by exactly one entry."""
+    def every_step_has_a_pusher(self, num_steps: int) -> bool:
+        """Check that every step in ``[0, num_steps)`` is claimed by exactly one entry.
+
+        Returns ``True`` when coverage is complete and raises :class:`ValueError`
+        otherwise; the boolean return models the property the name states.
+        """
         entries = self._resolved_entries(num_steps)
         for step in range(num_steps):
             if not any(any(_slice_contains(s, step) for s in slices) for slices, _ in entries):
@@ -212,14 +216,12 @@ class CompositePusher(BaseModel):
                     'specification such as TimeStepSpec[::1]("steps").'
                 )
         _warn_on_adjacent_end_overlap(entries, num_steps)
+        return True
 
 
 def _resolved_slices(spec: TimeStepSpec, num_steps: int) -> list[tuple[int, int, int]]:
     """Resolve one specification's slices against the simulation's step count."""
-    return [
-        (resolved.start, resolved.stop, resolved.step)
-        for resolved in (spec._interpret_negatives(spec._interpret_nones(one), num_steps) for one in spec.specs)
-    ]
+    return [(resolved.start, resolved.stop, resolved.step) for resolved in spec.get_as_steps(num_steps)]
 
 
 def _slice_contains(one_slice, step: int) -> bool:

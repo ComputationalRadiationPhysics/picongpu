@@ -188,6 +188,21 @@ class TimeStepSpec(metaclass=_TimeStepSpecMeta):
             spec.step,
         )
 
+    def _resolved_specs(self, specs, num_steps):
+        """Translate raw slices into non-negative (except for -1) slices in steps."""
+        return [self._interpret_negatives(self._interpret_nones(s), num_steps) for s in specs]
+
+    def get_as_steps(self, num_steps):
+        """
+        Translate this specification's ``"steps"`` slices into non-negative
+        (except for -1) slices, resolving negative bounds against ``num_steps``.
+
+        This is the shared translation underlying :meth:`get_as_pypicongpu`; it
+        is exposed for callers that need the resolved slices rather than the
+        backend object (e.g. the composite pusher).
+        """
+        return self._resolved_specs(self.specs, num_steps)
+
     def get_as_pypicongpu(self, time_step_size, num_steps, **kwargs):
         """
         Creates the corresponding pypicongpu object by translating every specification
@@ -195,10 +210,10 @@ class TimeStepSpec(metaclass=_TimeStepSpecMeta):
         and `num_steps` to compute this transformation.
         """
         return PyPIConGPUTimeStepSpec(
-            [
-                self._interpret_negatives(self._interpret_nones(s), num_steps)
-                for s in self.specs + self._transform_to_steps(self.specs_in_seconds, time_step_size)
-            ]
+            self._resolved_specs(
+                self.specs + self._transform_to_steps(self.specs_in_seconds, time_step_size),
+                num_steps,
+            )
         )
 
 

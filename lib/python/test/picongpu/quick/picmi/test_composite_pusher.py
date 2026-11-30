@@ -146,6 +146,21 @@ class TestCompositePusherRendering(TestCase):
         # standalone functor must not derive from the composite base
         self.assertNotIn("particlePusherComposite::Push", converted.pusher_activation_declaration)
 
+    def test_recursive_composite_nesting_for_four_stages(self):
+        from picongpu.pypicongpu.species.pusherschedule import render_pusher_schedule
+
+        stages = [([(0, 0, 1)], name) for name in ("Boris", "Vay", "Free", "Probe")]
+        cpp_type, declarations = render_pusher_schedule(stages, "tag")
+        self.assertEqual(
+            cpp_type,
+            "particles::pusher::Composite<particles::pusher::Boris, "
+            "particles::pusher::Composite<particles::pusher::Vay, "
+            "particles::pusher::Composite<particles::pusher::Free, "
+            "particles::pusher::Probe, PusherActivation_tag_2>, PusherActivation_tag_1>, "
+            "PusherActivation_tag_0>",
+        )
+        self.assertEqual(declarations.count("struct "), 3)
+
     def test_metadata_carries_one_composite_pusher(self):
         # The composite is a first-class pusher variant: metadata has a single
         # ``pusher`` object carrying the schedule, not a scalar pusher plus a
@@ -218,7 +233,7 @@ class TestCompositePusherValidation(TestCase):
             sim.get_as_pypicongpu()
 
     def test_single_entry_allowed(self):
-        CompositePusher(schedule={TS[:]("steps"): "Boris"}).every_step_has_a_pusher(4)
+        self.assertTrue(CompositePusher(schedule={TS[:]("steps"): "Boris"}).every_step_has_a_pusher(4))
 
     def test_seconds_unit_key_is_rejected_structurally(self):
         # The unit is structural (it does not need the step count), so the

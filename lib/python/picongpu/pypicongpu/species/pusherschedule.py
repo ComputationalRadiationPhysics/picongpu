@@ -55,6 +55,19 @@ def _activation_names(stage_count: int, tag: str) -> list[str]:
     return [f"PusherActivation_{tag}_{stage}" for stage in range(stage_count - 1)]
 
 
+def _composite(stages, qualified: list[str], activation_names: list[str]) -> str:
+    """Right-nest ``particles::pusher::Composite<...>`` over the stages.
+
+    The first stage is the outermost composite; each remaining stage is nested
+    as the "otherwise" branch, ending with the last two pushers and their
+    activation functor.
+    """
+    if len(stages) == 2:
+        return f"particles::pusher::Composite<{qualified[0]}, {qualified[1]}, {activation_names[0]}>"
+    inner = _composite(stages[1:], qualified[1:], activation_names[1:])
+    return f"particles::pusher::Composite<{qualified[0]}, {inner}, {activation_names[0]}>"
+
+
 def render_pusher_schedule(stages, tag: str) -> tuple[str, str]:
     """Render a step-dependent pusher to C++.
 
@@ -87,8 +100,4 @@ def render_pusher_schedule(stages, tag: str) -> tuple[str, str]:
         for stage, name in enumerate(activation_names)
     ]
 
-    composite = f"particles::pusher::Composite<{qualified[-2]}, {qualified[-1]}, {activation_names[-1]}>"
-    for stage in range(len(stages) - 3, -1, -1):
-        composite = f"particles::pusher::Composite<{qualified[stage]}, {composite}, {activation_names[stage]}>"
-
-    return composite, "\n\n".join(declarations)
+    return _composite(stages, qualified, activation_names), "\n\n".join(declarations)
