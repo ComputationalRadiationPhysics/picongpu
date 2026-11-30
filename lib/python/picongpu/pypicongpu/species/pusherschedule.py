@@ -4,18 +4,18 @@ Copyright 2026 PIConGPU contributors
 Authors: Julian Lenz
 License: GPLv3+
 
-Backend model for step-dependent (composite) particle pushers.
+C++ rendering helpers for step-dependent (composite) particle pushers.
 
-A :class:`PusherSchedule` holds the pre-rendered C++ for one species'
-``particles::pusher::...`` type.  It is built from a list of step-slices per
-pusher stage (first match wins), which the PICMI layer resolves from its
-``CompositePusher`` mapping.  The rendering is closed-form (a predicate per
-stage), so it stays valid if the user changes ``max_steps`` afterwards.
+The backend :class:`~picongpu.pypicongpu.species.species.CompositePusher`
+carries the structured schedule; these helpers turn it into the
+``particles::pusher::Composite<...>`` type and the standalone activation
+functors.  The rendering is closed-form (one predicate per stage), so it stays
+valid if the user changes ``max_steps`` afterwards.
+
+Activation-functor names are deterministic: they are derived from the owning
+species' (compiler-unique) name and the stage index, with no random component,
+so repeated renders of the same setup produce byte-identical input files.
 """
-
-from uuid import uuid4
-
-from pydantic import BaseModel
 
 
 def _slice_membership(start: int, stop: int, step: int, variable: str = "currentStep") -> str:
@@ -50,55 +50,45 @@ def _activation_predicate(entries, stage: int, variable: str = "currentStep") ->
     return " && ".join(terms)
 
 
-def build_pusher_schedule(entries, pusher_cpp_names) -> "PusherSchedule":
-    """Build the C++ for a step-dependent pusher.
+def _activation_names(stage_count: int, tag: str) -> list[str]:
+    """Deterministic, compiler-unique names for the ``stage_count - 1`` functors."""
+    return [f"PusherActivation_{tag}_{stage}" for stage in range(stage_count - 1)]
 
-    :param entries: list (one per stage, in first-match order) of lists of
-        ``(start, stop, step)`` slices, all resolved to steps.
-    :param pusher_cpp_names: C++ struct names (``particles::pusher::<name>``),
-        aligned with ``entries``.  May also carry already-namespaced types when
-        a nested ``Composite`` is used, but this builder always takes plain
-        struct names.
+
+def render_pusher_schedule(stages, tag: str) -> tuple[str, str]:
+    """Render a step-dependent pusher to C++.
+
+    :param stages: list (one per stage, in first-match order) of
+        ``(slices, pusher_cpp_name)`` pairs.  ``slices`` are lists of
+        ``(start, stop, step)`` tuples in steps, inclusive on both ends
+        (``stop == -1`` meaning open).
+    :param tag: compiler-unique identifier of the owning species; it makes the
+        generated activation-functor names deterministic and unique.
+    :return: ``(cpp_type, activation_declaration)``.
     """
-    if len(entries) != len(pusher_cpp_names):
-        raise ValueError(f"Mismatching stage count: {len(entries)=} vs {len(pusher_cpp_names)=}.")
-    if not entries:
-        raise ValueError("A pusher schedule needs at least one stage.")
+    if not stages:
+        raise ValueError("A composite pusher needs at least one stage.")
 
-    qualified = [f"particles::pusher::{name}" for name in pusher_cpp_names]
+    entries = [slices for slices, _name in stages]
+    qualified = [f"particles::pusher::{name}" for _slices, name in stages]
 
-    if len(entries) == 1:
-        return PusherSchedule(pusher_cpp=qualified[0], activation_declaration="")
+    if len(stages) == 1:
+        return qualified[0], ""
 
-    activation_names = [f"PusherActivation_{uuid4().hex}" for _ in range(len(entries) - 1)]
-    declarations = []
-    for stage, name in enumerate(activation_names):
-        predicate = _activation_predicate(entries, stage)
-        declarations.append(
-            "struct {name}\n"
-            "{{\n"
-            "    HDINLINE constexpr uint32_t operator()(uint32_t const currentStep) const\n"
-            "    {{\n"
-            "        return ({predicate}) ? 1u : 2u;\n"
-            "    }}\n"
-            "}};".format(name=name, predicate=predicate)
-        )
+    activation_names = _activation_names(len(stages), tag)
+    declarations = [
+        "struct {name}\n"
+        "{{\n"
+        "    HDINLINE constexpr uint32_t operator()(uint32_t const currentStep) const\n"
+        "    {{\n"
+        "        return ({predicate}) ? 1u : 2u;\n"
+        "    }}\n"
+        "}};".format(name=name, predicate=_activation_predicate(entries, stage))
+        for stage, name in enumerate(activation_names)
+    ]
 
     composite = f"particles::pusher::Composite<{qualified[-2]}, {qualified[-1]}, {activation_names[-1]}>"
-    for stage in range(len(entries) - 3, -1, -1):
+    for stage in range(len(stages) - 3, -1, -1):
         composite = f"particles::pusher::Composite<{qualified[stage]}, {composite}, {activation_names[stage]}>"
 
-    return PusherSchedule(pusher_cpp=composite, activation_declaration="\n\n".join(declarations))
-
-
-class PusherSchedule(BaseModel):
-    """Rendered C++ for a step-dependent pusher.
-
-    ``pusher_cpp`` is the full ``particles::pusher::...`` type referenced by
-    ``particles::pusher`` in ``speciesDefinition.param``.
-    ``activation_declaration`` contains the standalone activation-functor
-    structs it refers to (empty for a single-stage schedule, which needs none).
-    """
-
-    pusher_cpp: str
-    activation_declaration: str = ""
+    return composite, "\n\n".join(declarations)

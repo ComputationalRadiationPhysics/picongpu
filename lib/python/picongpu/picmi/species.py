@@ -18,6 +18,7 @@ from pydantic import (
     Field,
     PrivateAttr,
     computed_field,
+    field_serializer,
     field_validator,
     model_validator,
 )
@@ -32,13 +33,16 @@ from picongpu.pypicongpu.species.constant.densityratio import DensityRatio
 from picongpu.pypicongpu.species.constant.elementproperties import ElementProperties
 from picongpu.pypicongpu.species.constant.mass import Mass
 from picongpu.pypicongpu.species.operation import AnyOperation
-from picongpu.pypicongpu.species.pusherschedule import build_pusher_schedule
+from picongpu.pypicongpu.species.species import CompositePusher as PyPIConGPUCompositePusher
+from picongpu.pypicongpu.species.species import CompositePusherStage as PyPIConGPUCompositePusherStage
 from picongpu.pypicongpu.species.species import Pusher, Shape
+from picongpu.pypicongpu.species.species import PusherSlice as PyPIConGPUCompositePusherSlice
 from picongpu.pypicongpu.species.species import Species as PyPIConGPUSpecies
 
 from .. import pypicongpu
 from ..pypicongpu.species.util.element import Element
 from ._predefined_particle_type_properties import PredefinedParticleTypeProperties
+from .diagnostics.timestepspec import TimeStepSpec
 
 
 # Accepted particle-shape terms: the PICMI-standard names plus PIConGPU-only
@@ -84,6 +88,33 @@ def _lookup(kind: str, table: Mapping[str, Any], key: str):
         raise ValueError(f"PIConGPU does not support {kind} {key!r}. Supported: {', '.join(table)}.") from None
 
 
+def _validated_schedule(value: Mapping) -> dict[TimeStepSpec, str]:
+    """Return the raw schedule as an ordered ``dict`` after structural checks.
+
+    Used as a pydantic ``mode="before"`` validator: the public input is a
+    mapping of **pre-called** ``TimeStepSpec`` instances to pusher names, which
+    pydantic itself cannot use as an ordinary mapping-key type.
+    """
+    if not isinstance(value, Mapping):
+        raise ValueError("CompositePusher requires a mapping of pre-called TimeStepSpec instances to pusher names.")
+    if not value:
+        raise ValueError("CompositePusher requires at least one TimeStepSpec entry.")
+    for spec in value:
+        if not isinstance(spec, TimeStepSpec):
+            raise ValueError(
+                "CompositePusher keys must be TimeStepSpec instances given in the 'steps' unit, "
+                f'i.e. TimeStepSpec[...]("steps"); you gave {spec!r}.'
+            )
+        if spec.unit_system != "steps":
+            raise ValueError(
+                "CompositePusher keys must be TimeStepSpec instances given in the 'steps' unit, "
+                f'i.e. TimeStepSpec[...]("steps"); you gave {spec!r} with unit_system='
+                f"{spec.unit_system!r}. Seconds cannot be used here because they depend on the "
+                "time step size."
+            )
+    return dict(value)
+
+
 class CompositePusher(BaseModel):
     """A step-dependent (composite) particle pusher.
 
@@ -114,56 +145,66 @@ class CompositePusher(BaseModel):
     ``CompositePusher`` is given, the scalar ``method`` string is unused (and a
     :class:`CompositePusher` is never accepted on the scalar string path).
 
-    Validation needs the simulation's step count, so it happens when the owning
-    :class:`~picongpu.picmi.simulation.Simulation` is translated.
+    Structural checks (keys are pre-called ``TimeStepSpec`` instances in the
+    ``"steps"`` unit) run as a pydantic before-validator.  Coverage needs the
+    simulation's step count, which is only known when the owning
+    :class:`~picongpu.picmi.simulation.Simulation` is translated, so that check
+    is the explicit :meth:`validate` method rather than a field validator.
     """
 
-    _items: list[tuple[Any, str]] = PrivateAttr(default_factory=list)
+    schedule: dict[TimeStepSpec, str] = Field(
+        description="Ordered mapping of pre-called TimeStepSpec instances in the 'steps' unit to pusher "
+        "method names. The first matching specification wins.",
+    )
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
-    def __init__(self, schedule: Mapping | None = None, **kwargs):
-        if schedule is None:
-            schedule = kwargs.pop("schedule", None)
-        if schedule is None:
-            raise ValueError("CompositePusher requires a mapping of TimeStepSpec to pusher name.")
-        super().__init__(**kwargs)
-        # TimeStepSpec keys are not valid pydantic dict-key types, so we accept
-        # the raw mapping ourselves (bypassing validation) and keep the ordered
-        # items for ordered, first-match resolution.
-        self._items = list(schedule.items())
+    def __init__(self, schedule: Mapping[TimeStepSpec, str] | None = None, **data):
+        # Accept the documented positional shorthand ``CompositePusher({...})``;
+        # the mapping itself is validated by the before-validator below.
+        if schedule is not None:
+            data.setdefault("schedule", schedule)
+        super().__init__(**data)
 
-    @computed_field
-    def schedule(self) -> list[dict]:
-        """JSON-serialisable view of the schedule (ordered, first-match)."""
-        return [{"spec": repr(spec.specs), "pusher": name} for spec, name in self._items]
+    @field_validator("schedule", mode="before")
+    @classmethod
+    def _check_schedule(cls, value):
+        return _validated_schedule(value)
 
-    @property
-    def items(self) -> list[tuple[Any, str]]:
-        return list(self._items)
+    @field_serializer("schedule")
+    def _serialize_schedule(self, value):
+        return [{"spec": repr(spec.specs), "pusher": name} for spec, name in value.items()]
 
-    def _resolved_entries(self, num_steps: int):
+    def items(self) -> list[tuple[TimeStepSpec, str]]:
+        """Return the schedule as ordered ``(TimeStepSpec, pusher name)`` pairs."""
+        return list(self.schedule.items())
+
+    def _resolved_entries(self, num_steps: int) -> list[tuple[list[tuple[int, int, int]], Pusher]]:
         """Resolve the ordered specifications to ``(slices, Pusher)`` stage entries.
 
         ``slices`` are ``(start, stop, step)`` tuples in steps, inclusive on both
         ends (``stop == -1`` meaning open).  The pusher is looked up by its PICMI
         name.
         """
-        entries = []
-        for spec, name in self._items:
-            if getattr(spec, "unit_system", None) != "steps":
-                raise ValueError(
-                    "CompositePusher keys must be TimeStepSpec instances given in the 'steps' unit, "
-                    f'i.e. TimeStepSpec[...]("steps"); you gave {spec!r} with unit_system='
-                    f"{getattr(spec, 'unit_system', None)!r}. Seconds cannot be used here because they "
-                    "depend on the time step size."
+        return [
+            (_resolved_slices(spec, num_steps), _lookup("pusher method", _PUSHER_BY_NAME, name))
+            for spec, name in self.items()
+        ]
+
+    def get_as_pypicongpu(self, num_steps: int) -> PyPIConGPUCompositePusher:
+        """Translate to the backend's first-class composite pusher variant."""
+        return PyPIConGPUCompositePusher(
+            stages=[
+                PyPIConGPUCompositePusherStage(
+                    slices=[
+                        PyPIConGPUCompositePusherSlice(start=start, stop=stop, step=step)
+                        for start, stop, step in slices
+                    ],
+                    pusher=pusher,
                 )
-            slices = [
-                (s.start, s.stop, s.step)
-                for s in (spec._interpret_negatives(spec._interpret_nones(s), num_steps) for s in spec.specs)
+                for slices, pusher in self._resolved_entries(num_steps)
             ]
-            entries.append((slices, _lookup("pusher method", _PUSHER_BY_NAME, name)))
-        return entries
+        )
 
     def validate(self, num_steps: int) -> None:
         """Check that every step in ``[0, num_steps)`` is claimed by exactly one entry."""
@@ -176,6 +217,14 @@ class CompositePusher(BaseModel):
                     'specification such as TimeStepSpec[::1]("steps").'
                 )
         _warn_on_adjacent_end_overlap(entries, num_steps)
+
+
+def _resolved_slices(spec: TimeStepSpec, num_steps: int) -> list[tuple[int, int, int]]:
+    """Resolve one specification's slices against the simulation's step count."""
+    return [
+        (resolved.start, resolved.stop, resolved.step)
+        for resolved in (spec._interpret_negatives(spec._interpret_nones(one), num_steps) for one in spec.specs)
+    ]
 
 
 def _slice_contains(one_slice, step: int) -> bool:
@@ -356,31 +405,23 @@ class Species(PICMI_Species):
     def _shape(self, default_particle_shape: str | None = None) -> Shape:
         return _lookup("particle shape", _SHAPE_BY_NAME, self._resolved_particle_shape(default_particle_shape))
 
-    def _pusher(self) -> Pusher:
-        if isinstance(self.method, CompositePusher):
-            # The scalar pusher field is unused for a step-dependent schedule;
-            # keep a valid default so the backend model stays well-formed.
-            return Pusher.Boris
-        return _lookup("pusher method", _PUSHER_BY_NAME, self.method or "Boris")
+    def _pusher(self, num_steps: int | None) -> Pusher | PyPIConGPUCompositePusher:
+        """Translate ``method`` to the backend's pusher variant.
 
-    def _pusher_schedule(self, time_step_size: float | None, num_steps: int | None):
-        """Render the step-dependent pusher for a ``CompositePusher`` ``method``.
-
-        Returns ``None`` for the scalar pusher path.  ``num_steps`` is only
-        known at Simulation translation; other translation sites (diagnostics,
-        collisions) translate the species for their own, pusher-independent
-        purposes and pass ``None``, so no schedule is produced there.  The
+        A step-dependent ``CompositePusher`` is validated and resolved against
+        the simulation's step count here.  Other translation sites (diagnostics,
+        collisions) translate a species for their own, pusher-independent
+        purposes and pass ``num_steps=None``; they keep the backend-default
+        scalar pusher instead of embedding an unresolvable schedule.  The
         authoritative step-coverage validation therefore runs when the
         Simulation translates its own species list.
         """
-        if not isinstance(self.method, CompositePusher) or num_steps is None:
-            return None
-        self.method.validate(num_steps)
-        entries = self.method._resolved_entries(num_steps)
-        return build_pusher_schedule(
-            [slices for slices, _ in entries],
-            [pusher.cpp_name for _, pusher in entries],
-        )
+        if isinstance(self.method, CompositePusher):
+            if num_steps is None:
+                return Pusher.Boris
+            self.method.validate(num_steps)
+            return self.method.get_as_pypicongpu(num_steps)
+        return _lookup("pusher method", _PUSHER_BY_NAME, self.method or "Boris")
 
     def _resolved_particle_shape(self, default_particle_shape: str | None = None) -> str:
         # An unset species shape falls back to the shape supplied by the owning
@@ -413,13 +454,12 @@ class Species(PICMI_Species):
                 "requires the element's atomic numbers (C++ flag 'atomicNumbers'). Define the species "
                 "with an element particle_type and an ionization model, or use a different attribute."
             )
-        pusher = self._pusher()
+        pusher = self._pusher(num_steps)
         return PyPIConGPUSpecies(
             name=self.name,
             **requirements,
             shape=self._shape(default_particle_shape),
             pusher=pusher,
-            pusher_schedule=self._pusher_schedule(time_step_size, num_steps),
         )
 
     def picongpu_get_mass_si(self) -> float:

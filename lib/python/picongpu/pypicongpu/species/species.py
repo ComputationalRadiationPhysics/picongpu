@@ -21,7 +21,7 @@ from .constant import (
     GroundStateIonization,
     Mass,
 )
-from .pusherschedule import PusherSchedule
+from .pusherschedule import render_pusher_schedule
 
 
 class Shape(Enum):
@@ -66,6 +66,56 @@ _PUSHER_CPP_NAME = {
     Pusher.Photon: "Photon",
     Pusher.Probe: "Probe",
 }
+
+
+class PusherSlice(BaseModel):
+    """One inclusive step range of a composite pusher, in steps.
+
+    ``stop == -1`` denotes an open upper end; ``start`` is always non-negative
+    (negatives were resolved against the step count upstream).
+    """
+
+    start: int
+    stop: int
+    step: int
+
+
+class CompositePusherStage(BaseModel):
+    """One stage of a :class:`CompositePusher`.
+
+    ``slices`` are inclusive step ranges; ``pusher`` is the pusher active in
+    them.
+    """
+
+    slices: list[PusherSlice]
+    pusher: Pusher
+
+
+class CompositePusher(BaseModel):
+    """A first-class, step-dependent pusher variant.
+
+    It carries the resolved schedule (stages in first-match order) and renders
+    the corresponding ``particles::pusher::Composite<...>`` type.  The C++
+    activation-functor names are derived from the owning species' name and the
+    stage index, so rendering is deterministic and one species' functors cannot
+    clash with another's.
+    """
+
+    stages: list[CompositePusherStage]
+
+    def _render(self, tag: str) -> tuple[str, str]:
+        stages = [
+            ([(one.start, one.stop, one.step) for one in stage.slices], stage.pusher.cpp_name) for stage in self.stages
+        ]
+        return render_pusher_schedule(stages, tag)
+
+    def cpp_type(self, tag: str) -> str:
+        """Full ``particles::pusher::...`` type for ``particlePusher``."""
+        return self._render(tag)[0]
+
+    def activation_declaration(self, tag: str) -> str:
+        """Standalone C++ activation-functor structs the type refers to (may be empty)."""
+        return self._render(tag)[1]
 
 
 class Constants(BaseModel):
@@ -183,32 +233,31 @@ class Species(RenderedObject, BaseModel):
     attributes: list[Attribute]
     """PIConGPU particle attributes"""
 
-    pusher: Pusher = Pusher["Boris"]
+    pusher: Pusher | CompositePusher = Pusher["Boris"]
 
     name: str
     """name of the species"""
 
     shape: Shape = Shape("TSC")
 
-    pusher_schedule: "PusherSchedule | None" = None
-    """Step-dependent pusher schedule; overrides ``pusher`` when set."""
-
     @computed_field
     def pusher_cpp(self) -> str:
         """Full C++ type referenced by ``particles::pusher`` in ``speciesDefinition.param``.
 
-        A single-pusher schedule is equivalent to the scalar ``pusher`` and is
+        A single-stage composite is equivalent to the scalar ``pusher`` and is
         folded into it, so the composite path leaves the default rendering
         unchanged when it is not used.
         """
-        if self.pusher_schedule is not None:
-            return self.pusher_schedule.pusher_cpp
+        if isinstance(self.pusher, CompositePusher):
+            return self.pusher.cpp_type(self.name)
         return f"particles::pusher::{self.pusher.cpp_name}"
 
     @computed_field
     def pusher_activation_declaration(self) -> str:
         """Standalone C++ activation-functor structs the pusher refers to (may be empty)."""
-        return self.pusher_schedule.activation_declaration if self.pusher_schedule is not None else ""
+        if isinstance(self.pusher, CompositePusher):
+            return self.pusher.activation_declaration(self.name)
+        return ""
 
     @computed_field
     def species_name(self) -> str:
