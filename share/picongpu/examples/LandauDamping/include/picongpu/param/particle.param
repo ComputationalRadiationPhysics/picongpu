@@ -1,0 +1,104 @@
+/* Copyright 2013-2024 Axel Huebl, Rene Widera, Benjamin Worpitz,
+ *                     Richard Pausch, Klaus Steiniger
+ *
+ * This file is part of PIConGPU.
+ *
+ * PIConGPU is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * PIConGPU is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with PIConGPU.
+ * If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/** @file
+ *
+ * Configurations for particle manipulators. Set up and declare functors that
+ * can be used in speciesInitialization.param for particle species
+ * initialization and manipulation, such as temperature distributions, drifts,
+ * pre-ionization and in-cell position.
+ */
+
+#pragma once
+
+#include "picongpu/param/physicalConstants.param"
+#include "picongpu/particles/filter/filter.def"
+#include "picongpu/particles/manipulators/manipulators.def"
+#include "picongpu/particles/startPosition/functors.def"
+
+#include <pmacc/math/operation.hpp>
+
+namespace picongpu
+{
+    namespace particles
+    {
+        namespace startPosition
+        {
+            struct RandomParameter
+            {
+                /** Maximum number of macro-particles per cell during density profile evaluation.
+                 *
+                 * Determines the weighting of a macro particle as well as the number of
+                 * macro-particles which sample the evolution of the particle distribution
+                 * function in phase space.
+                 *
+                 * unit: none
+                 */
+                static constexpr uint32_t numParticlesPerCell = TYPICAL_PARTICLES_PER_CELL;
+            };
+
+            /** Definition of start position functor that randomly distributes macro-particles within a cell. */
+
+            using Random = RandomImpl<RandomParameter>;
+        } // namespace startPosition
+
+        /** a particle with a weighting below MIN_WEIGHTING will not
+         *      be created / will be deleted
+         *
+         *  unit: none */
+        constexpr float_X MIN_WEIGHTING = 0.00005;
+
+        namespace manipulators
+        {
+            /* Define initial momentum wave */
+            struct MomentumWaveFunctor
+            {
+                template<typename T_Particle>
+                HDINLINE void operator()(DataSpace<simDim> const& cellOffset, T_Particle& particle) const
+                {
+                    float_64 const unitLength = sim.unit.length();
+                    float_64 const cellSize_SI = precisionCast<float_64>(sim.pic.getCellSize().y()) * unitLength;
+                    auto const position_SI
+                        = (precisionCast<float_64>(cellOffset.y()) + precisionCast<float_64>(particle[position_].y()))
+                          * cellSize_SI;
+
+                    float_64 const argument = 2.0 * PI * position_SI / SI::Wavelength_SI{}();
+                    float_X const momentumAmplitude_SI = SI::ELECTRON_MASS_SI * densityProfiles::rel_amplitude
+                                                         * SI::EstimateFrequency_SI{}() * SI::Wavelength_SI{}()
+                                                         / (2.0 * PI);
+                    float_X const momentumAmplitude = precisionCast<float_X>(
+                        momentumAmplitude_SI * pmacc::math::sin(argument) / sim.unit.mass() / sim.unit.speed());
+
+                    // PIConGPU stores macro-particle momentum, so include the weighting.
+                    particle[momentum_]
+                        = float3_X(float_X(0.0), momentumAmplitude * particle[weighting_], float_X(0.0));
+                }
+            };
+
+            using MomentumWave = unary::FreeTotalCellOffset<MomentumWaveFunctor>;
+
+            /** Definition of manipulator assigning a temperature
+             *  using parameters from struct TemperatureParam.
+             */
+            using AddTemperature = unary::Temperature<SI::TemperatureParam>;
+
+        } // namespace manipulators
+    } // namespace particles
+} // namespace picongpu

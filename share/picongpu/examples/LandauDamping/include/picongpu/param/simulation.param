@@ -1,0 +1,156 @@
+/* Copyright 2013-2024 Axel Huebl, Rene Widera, Richard Pausch,
+ *                     Benjamin Worpitz
+ *
+ * This file is part of PIConGPU.
+ *
+ * PIConGPU is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * PIConGPU is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with PIConGPU.
+ * If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/** @file
+ *
+ * Definition of cell sizes and time step. Our cells are defining a regular,
+ * cartesian grid. Our explicit FDTD field solvers require an upper bound for
+ * the time step value in relation to the cell size for convergence. Make
+ * sure to resolve important wavelengths of your simulation, e.g. shortest
+ * plasma wavelength, Debye length and central laser wavelength both spatially
+ * and temporarily.
+ *
+ * **Units in reduced dimensions**
+ *
+ * In 2D3V simulations, the CELL_DEPTH_SI (Z) cell length
+ * is still used for normalization of densities, etc..
+ *
+ * A 2D3V simulation in a cartesian PIC simulation such as
+ * ours only changes the degrees of freedom in motion for
+ * (macro) particles and all (field) information in z
+ * travels instantaneously, making the 2D3V simulation
+ * behave like the interaction of infinite "wire particles"
+ * in fields with perfect symmetry in Z.
+ *
+ */
+
+#pragma once
+
+#include "picongpu/param/physicalConstants.param"
+
+namespace picongpu
+{
+    namespace SI
+    {
+        /** Duration of one timestep
+         *  unit: seconds */
+        constexpr float_64 DELTA_T_SI = 4.870073e-15;
+
+        /** equals X
+         *  unit: meter */
+
+        /** equals X
+         *  unit: meter */
+        constexpr float_64 CELL_WIDTH_SI = 1.0e-5;
+        /** equals Y
+         *  unit: meter */
+        constexpr float_64 CELL_HEIGHT_SI = 1.5e-6;
+        /** equals Z
+         *  unit: meter */
+        constexpr float_64 CELL_DEPTH_SI = CELL_WIDTH_SI;
+
+        /** Note on units in reduced dimensions
+         *
+         * In 2D3V simulations, the CELL_DEPTH_SI (Z) cell length
+         * is still used for normalization of densities, etc.
+         *
+         * A 2D3V simulation in a cartesian PIC simulation such as
+         * ours only changes the degrees of freedom in motion for
+         * (macro) particles and all (field) information in z
+         * travels instantaneously, making the 2D3V simulation
+         * behave like the interaction of infinite "wire particles"
+         * in fields with perfect symmetry in Z.
+         */
+
+        /** Base density in particles per m^3 in the density profiles.
+         *
+         * This is often taken as reference maximum density in normalized profiles.
+         * Individual particle species can define a `densityRatio` flag relative
+         * to this value.
+         *
+         * unit: ELEMENTS/m^3
+         */
+        constexpr float_64 BASE_DENSITY_SI = 1.e20;
+
+        // Target wave number in debye lengths
+        constexpr float_X k_by_lambda_D = 0.3;
+
+        struct PlasmaFrequency_SI
+        {
+            /* Use a struct as it needs to be calculated at runtime */
+            HDINLINE float_X operator()() const
+            {
+                return pmacc::math::sqrt(
+                    BASE_DENSITY_SI * ELECTRON_CHARGE_SI * ELECTRON_CHARGE_SI / ELECTRON_MASS_SI / EPS0_SI);
+            }
+        };
+
+        struct TemperatureParam
+        {
+            /** Initial temperature
+             *
+             *  Can be a scalar (float_X or float_64) for isotropic temperature,
+             *  or a float3_X vector for direction-dependent temperature,
+             *  e.g. float3_X{kT_x, kT_y, kT_z}.
+             *
+             *  unit: keV
+             */
+            static constexpr float_64 temperature = 0.1;
+
+            // and in units of Joules:
+            static constexpr float_64 temperature_SI = temperature * 1000.0 * ELECTRON_CHARGE_SI;
+        };
+
+        /** Estimate Debye length */
+        struct DebyeLengthEstimate
+        {
+            HDINLINE float_X operator()() const
+            {
+                return pmacc::math::sqrt(
+                    EPS0_SI * TemperatureParam{}.temperature_SI
+                    / (BASE_DENSITY_SI * ELECTRON_CHARGE_SI * ELECTRON_CHARGE_SI));
+            }
+        };
+
+        struct Wavelength_SI
+        {
+            /* Use a struct as it needs to be calculated at runtime */
+            HDINLINE float_X operator()() const
+            {
+                return 2.0 * PI * DebyeLengthEstimate{}() / k_by_lambda_D;
+            }
+        };
+
+        struct EstimateFrequency_SI
+        {
+            HDINLINE float_X operator()() const
+            {
+                return pmacc::math::sqrt(
+                    PlasmaFrequency_SI{}() * PlasmaFrequency_SI{}() * (1 + 3 * k_by_lambda_D * k_by_lambda_D));
+            }
+        };
+    } // namespace SI
+
+    /** (Approximate) Number of maximum macro-particles per cell.
+     *
+     * Used internally for unit normalization.
+     */
+    constexpr uint32_t TYPICAL_PARTICLES_PER_CELL = 250u;
+} // namespace picongpu
