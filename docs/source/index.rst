@@ -71,7 +71,6 @@ the section that answers your question.
    python_package/index
    usage/reference
    install/changelog.md
-   usage/troubleshooting
 
 .. toctree::
    :caption: Using PIConGPU (PICMI)
@@ -87,9 +86,9 @@ the section that answers your question.
    :maxdepth: 1
    :hidden:
 
-   usage/domainDefinitions
    models/pic
    models/AOFDTD
+   usage/domainDefinitions
    models/lasers
    models/total_field_scattered_field
    models/shapes
@@ -118,6 +117,7 @@ the section that answers your question.
    usage/input
    usage/recipes
    usage/expert
+   usage/troubleshooting
 
 .. toctree::
    :caption: Development
