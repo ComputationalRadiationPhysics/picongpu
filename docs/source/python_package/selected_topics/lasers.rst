@@ -87,6 +87,11 @@ Laser types
    (``file_path``, ``iteration``, ``dataset_name``, ...),
    for initial conditions that are too complex to describe analytically.
 
+:class:`~picongpu.picmi.lasers.FromLasyLaser`
+   A pulse imported from a `Lasy <https://lasy.readthedocs.io/en/latest/>`__ Laser object
+   (``lasy_laser``, ``file_path``, ...)
+   for lasers from optical setups simulated in Lasy.
+
 .. note::
 
    The PICMI-standard laser *injection method* is not supported:
