@@ -6,7 +6,9 @@ License: GPLv3+
 """
 
 import re
+import warnings
 from collections.abc import Mapping
+from contextlib import contextmanager
 from types import MappingProxyType
 from typing import Any, ClassVar
 
@@ -17,6 +19,7 @@ from pydantic import (
     Field,
     PrivateAttr,
     computed_field,
+    field_serializer,
     field_validator,
     model_validator,
 )
@@ -31,12 +34,16 @@ from picongpu.pypicongpu.species.constant.densityratio import DensityRatio
 from picongpu.pypicongpu.species.constant.elementproperties import ElementProperties
 from picongpu.pypicongpu.species.constant.mass import Mass
 from picongpu.pypicongpu.species.operation import AnyOperation
+from picongpu.pypicongpu.species.species import CompositePusher as PyPIConGPUCompositePusher
+from picongpu.pypicongpu.species.species import CompositePusherStage as PyPIConGPUCompositePusherStage
 from picongpu.pypicongpu.species.species import Pusher, Shape
+from picongpu.pypicongpu.species.species import PusherSlice as PyPIConGPUCompositePusherSlice
 from picongpu.pypicongpu.species.species import Species as PyPIConGPUSpecies
 
 from .. import pypicongpu
 from ..pypicongpu.species.util.element import Element
 from ._predefined_particle_type_properties import PredefinedParticleTypeProperties
+from .diagnostics.timestepspec import TimeStepSpec
 
 
 # Accepted particle-shape terms: the PICMI-standard names plus PIConGPU-only
@@ -68,7 +75,6 @@ _PUSHER_BY_NAME: Mapping[str, Pusher] = MappingProxyType(
         "other:Acceleration": Pusher.Acceleration,
         "other:Photon": Pusher.Photon,
         "other:Probe": Pusher.Probe,
-        "other:Axel": Pusher.Axel,
     }
 )
 
@@ -81,6 +87,177 @@ def _lookup(kind: str, table: Mapping[str, Any], key: str):
         return table[key]
     except KeyError:
         raise ValueError(f"PIConGPU does not support {kind} {key!r}. Supported: {', '.join(table)}.") from None
+
+
+def _validated_schedule(value: Mapping) -> dict[TimeStepSpec, str]:
+    """Return the raw schedule as an ordered ``dict`` after structural checks.
+
+    Used as a pydantic ``mode="before"`` validator: the public input is a
+    mapping of **pre-called** ``TimeStepSpec`` instances to pusher names, which
+    pydantic itself cannot use as an ordinary mapping-key type.
+    """
+    if not isinstance(value, Mapping):
+        raise ValueError("CompositePusher requires a mapping of pre-called TimeStepSpec instances to pusher names.")
+    if not value:
+        raise ValueError("CompositePusher requires at least one TimeStepSpec entry.")
+    for spec in value:
+        if not isinstance(spec, TimeStepSpec):
+            raise ValueError(
+                "CompositePusher keys must be TimeStepSpec instances given in the 'steps' unit, "
+                f'i.e. TimeStepSpec[...]("steps"); you gave {spec!r}.'
+            )
+        if spec.unit_system != "steps":
+            raise ValueError(
+                "CompositePusher keys must be TimeStepSpec instances given in the 'steps' unit, "
+                f'i.e. TimeStepSpec[...]("steps"); you gave {spec!r} with unit_system='
+                f"{spec.unit_system!r}. Seconds cannot be used here because they depend on the "
+                "time step size."
+            )
+    return dict(value)
+
+
+class CompositePusher(BaseModel):
+    """A step-dependent (composite) particle pusher.
+
+    Maps **pre-called** :class:`~picongpu.picmi.diagnostics.TimeStepSpec`
+    instances to pusher names.  The first matching specification wins, so the
+    order matters::
+
+        CompositePusher(schedule={
+            TimeStepSpec[::3]("steps"): "Boris",
+            TimeStepSpec[:5]("steps"): "Vay",
+            TimeStepSpec[6:]("steps"): "free-streaming",
+        })
+
+    expands, step by step, to Boris at 0, 3, 6, 9, 12; Vay at 1, 2, 4, 5; and
+    free-streaming elsewhere.
+
+    The specification keys must be given in the ``"steps"`` unit (a
+    ``"seconds"`` unit cannot be resolved without -- and would silently change
+    with -- the time step size, so it is rejected).  Accepted pusher names are
+    the same as for the scalar ``method`` string, including the ``other:``
+    extension prefix.
+
+    Every step in ``[0, max_steps)`` must be claimed by exactly one
+    specification; a gap is a hard error (there is no silent fallback).  A
+    composite with a single entry is allowed and behaves like the plain scalar
+    pusher.  A ``CompositePusher`` is given through the same ``method`` field as
+    the scalar pusher name, so the two cannot be set at once: when a
+    ``CompositePusher`` is given, the scalar ``method`` string is unused (and a
+    :class:`CompositePusher` is never accepted on the scalar string path).
+
+    Structural checks (keys are pre-called ``TimeStepSpec`` instances in the
+    ``"steps"`` unit) run as a pydantic before-validator.  Coverage needs the
+    simulation's step count, which is only known when the owning
+    :class:`~picongpu.picmi.simulation.Simulation` is translated, so that check
+    is the explicit :meth:`every_step_has_a_pusher` method rather than a field
+    validator.
+    """
+
+    schedule: dict[TimeStepSpec, str] = Field(
+        description="Ordered mapping of pre-called TimeStepSpec instances in the 'steps' unit to pusher "
+        "method names. The first matching specification wins.",
+    )
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    @field_validator("schedule", mode="before")
+    @classmethod
+    def _check_schedule(cls, value):
+        return _validated_schedule(value)
+
+    @field_serializer("schedule")
+    def _serialize_schedule(self, value):
+        return [{"spec": repr(spec.specs), "pusher": name} for spec, name in value.items()]
+
+    def items(self) -> list[tuple[TimeStepSpec, str]]:
+        """Return the schedule as ordered ``(TimeStepSpec, pusher name)`` pairs."""
+        return list(self.schedule.items())
+
+    def _resolved_entries(self, num_steps: int) -> list[tuple[list[tuple[int, int, int]], Pusher]]:
+        """Resolve the ordered specifications to ``(slices, Pusher)`` stage entries.
+
+        ``slices`` are ``(start, stop, step)`` tuples in steps, inclusive on both
+        ends (``stop == -1`` meaning open).  The pusher is looked up by its PICMI
+        name.
+        """
+        return [
+            (_resolved_slices(spec, num_steps), _lookup("pusher method", _PUSHER_BY_NAME, name))
+            for spec, name in self.items()
+        ]
+
+    def get_as_pypicongpu(self, num_steps: int) -> PyPIConGPUCompositePusher:
+        """Translate to the backend's first-class composite pusher variant."""
+        return PyPIConGPUCompositePusher(
+            stages=[
+                PyPIConGPUCompositePusherStage(
+                    slices=[
+                        PyPIConGPUCompositePusherSlice(start=start, stop=stop, step=step)
+                        for start, stop, step in slices
+                    ],
+                    pusher=pusher,
+                )
+                for slices, pusher in self._resolved_entries(num_steps)
+            ]
+        )
+
+    def every_step_has_a_pusher(self, num_steps: int) -> bool:
+        """Check that every step in ``[0, num_steps)`` is claimed by exactly one entry.
+
+        Returns ``True`` when coverage is complete and raises :class:`ValueError`
+        otherwise; the boolean return models the property the name states.
+        """
+        entries = self._resolved_entries(num_steps)
+        for step in range(num_steps):
+            if not any(any(_slice_contains(s, step) for s in slices) for slices, _ in entries):
+                raise ValueError(
+                    f"CompositePusher does not cover time step {step} (of {num_steps}). "
+                    "Every step in [0, max_steps) must be mapped to a pusher; add a catch-all "
+                    'specification such as TimeStepSpec[::1]("steps").'
+                )
+        _warn_on_adjacent_end_overlap(entries, num_steps)
+        return True
+
+
+def _resolved_slices(spec: TimeStepSpec, num_steps: int) -> list[tuple[int, int, int]]:
+    """Resolve one specification's slices against the simulation's step count."""
+    return [(resolved.start, resolved.stop, resolved.step) for resolved in spec.get_as_steps(num_steps)]
+
+
+def _slice_contains(one_slice, step: int) -> bool:
+    start, stop, slicestep = one_slice
+    if step < start:
+        return False
+    if stop != -1 and step > stop:
+        return False
+    return (step - start) % slicestep == 0
+
+
+def _warn_on_adjacent_end_overlap(entries, num_steps: int) -> None:
+    """Warn when two adjacent entries both claim a shared interval end.
+
+    Overlaps that are *not* at a shared end are a deliberate first-match
+    feature and stay silent; a shared end is almost always an off-by-one in the
+    intended disjoint split and gets a message that says how to fix it.
+    """
+    for stage in range(len(entries) - 1):
+        earlier_stops = {stop for _start, stop, _step in entries[stage][0] if stop != -1}
+        later_starts = {start for start, _stop, _step in entries[stage + 1][0]}
+        for step in sorted(earlier_stops & later_starts):
+            if not (0 <= step < num_steps):
+                continue
+            if not any(_slice_contains(s, step) for s in entries[stage][0]):
+                continue
+            if not any(_slice_contains(s, step) for s in entries[stage + 1][0]):
+                continue
+            warnings.warn(
+                f"CompositePusher specifications {stage} and {stage + 1} both claim step {step} "
+                "(one interval ends where the next begins). The earlier specification wins, but you "
+                f'probably meant disjoint intervals; make them disjoint, e.g. TimeStepSpec[:{step}]("steps") '
+                f'and TimeStepSpec[{step + 1}:]("steps").',
+                UserWarning,
+                stacklevel=3,
+            )
 
 
 class Species(PICMI_Species):
@@ -96,8 +273,13 @@ class Species(PICMI_Species):
     `method` accepts the PICMI-standard pusher methods ('Boris', 'Vay',
     'Higuera-Cary', 'Li', 'free-streaming', 'LLRK4') and PIConGPU-specific
     pushers prefixed with 'other:' (e.g. 'other:Acceleration',
-    'other:Photon', 'other:Probe', 'other:Axel'). If left unset it falls back
+    'other:Photon', 'other:Probe'). If left unset it falls back
     to the PIConGPU default 'Boris'.
+
+    `method` additionally accepts a :class:`CompositePusher`, a step-dependent
+    schedule mapping pre-called :class:`~picongpu.picmi.diagnostics.TimeStepSpec`
+    instances to pusher names (first match wins); see the class docstring of
+    :class:`CompositePusher` for the supported syntax.
     """
 
     # PIConGPU's native default particle shape (TSC). This is the code-level
@@ -112,11 +294,11 @@ class Species(PICMI_Species):
         description="Particle shape used for deposition and gather. If not specified, the value from the "
         "Simulation object will be used. Other values maybe specified that are code dependent.",
     )
-    method: str | None = Field(
+    method: str | CompositePusher | None = Field(
         None,
         description="The particle advance method to use. Code-specific method can be specified using "
         "'other:<method>'. The default is code dependent. Must be one of 'Boris', 'Vay', "
-        "'Higuera-Cary', 'Li', 'free-streaming', 'LLRK4', or start with 'other:'",
+        "'Higuera-Cary', 'Li', 'free-streaming', 'LLRK4', a CompositePusher, or start with 'other:'",
     )
 
     # Theoretically, Position(), Momentum() and Weighting() are also requirements imposed from the outside,
@@ -125,15 +307,24 @@ class Species(PICMI_Species):
     # For now, we add them to all species. Refinements might be necessary in the future.
     _requirements: list[Any] = PrivateAttr(default_factory=lambda: [Position(), Weighting(), Momentum()])
 
+    # Transient: the composite pusher resolved for the current Simulation
+    # translation, so that secondary translations (init operations, diagnostics,
+    # collisions) that run without a step count serialise the same single
+    # pusher instead of falling back to a scalar default.  Set and cleared by
+    # ``pusher_translation``.
+    _pusher_override: Pusher | PyPIConGPUCompositePusher | None = PrivateAttr(default=None)
+
     @field_validator("method")
     @classmethod
     def _validate_method(cls, value):
         # Note: this shadows picmistandard.PICMI_Species._validate_method, whose
         # access to PICMI_Species.methods_list crashes with an AttributeError.
+        if isinstance(value, CompositePusher):
+            return value
         if value is not None and value not in _STANDARD_METHODS and not value.startswith("other:"):
             raise ValueError(
                 f"Unsupported pusher method {value!r}. Must be one of "
-                f"{', '.join(_STANDARD_METHODS)} or be prefixed with 'other:'."
+                f"{', '.join(_STANDARD_METHODS)}, a CompositePusher, or be prefixed with 'other:'."
             )
         return value
 
@@ -218,8 +409,34 @@ class Species(PICMI_Species):
     def _shape(self, default_particle_shape: str | None = None) -> Shape:
         return _lookup("particle shape", _SHAPE_BY_NAME, self._resolved_particle_shape(default_particle_shape))
 
-    def _pusher(self) -> Pusher:
+    def _pusher(self, num_steps: int | None) -> Pusher | PyPIConGPUCompositePusher:
+        """Translate ``method`` to the backend's pusher variant.
+
+        A step-dependent ``CompositePusher`` is validated and resolved against
+        the simulation's step count here.  During one Simulation translation the
+        result is cached in ``_pusher_override`` so that secondary translations
+        (init operations, diagnostics, collisions) that run without a step count
+        serialise the same single pusher.  Outside such a translation a missing
+        step count falls back to the backend-default scalar pusher.  The
+        authoritative step-coverage validation therefore runs when the
+        Simulation translates its species.
+        """
+        if isinstance(self.method, CompositePusher):
+            if self._pusher_override is not None:
+                return self._pusher_override
+            if num_steps is None:
+                return Pusher.Boris
+            self.method.every_step_has_a_pusher(num_steps)
+            return self.method.get_as_pypicongpu(num_steps)
         return _lookup("pusher method", _PUSHER_BY_NAME, self.method or "Boris")
+
+    def _prepare_pusher_translation(self, num_steps: int | None) -> None:
+        if isinstance(self.method, CompositePusher) and num_steps is not None:
+            self.method.every_step_has_a_pusher(num_steps)
+            self._pusher_override = self.method.get_as_pypicongpu(num_steps)
+
+    def _finish_pusher_translation(self) -> None:
+        self._pusher_override = None
 
     def _resolved_particle_shape(self, default_particle_shape: str | None = None) -> str:
         # An unset species shape falls back to the shape supplied by the owning
@@ -231,7 +448,14 @@ class Species(PICMI_Species):
             return default_particle_shape
         return self.DEFAULT_PARTICLE_SHAPE
 
-    def get_as_pypicongpu(self, *args, default_particle_shape: str | None = None, **kwargs):
+    def get_as_pypicongpu(
+        self,
+        *args,
+        default_particle_shape: str | None = None,
+        time_step_size: float | None = None,
+        num_steps: int | None = None,
+        **kwargs,
+    ):
         requirements = self._evaluate_species_requirements()
         # ``charge_state`` (boundElectrons) is only valid for species whose
         # C++ ``GetChargeState`` can resolve the atomic number; that requires
@@ -245,11 +469,12 @@ class Species(PICMI_Species):
                 "requires the element's atomic numbers (C++ flag 'atomicNumbers'). Define the species "
                 "with an element particle_type and an ionization model, or use a different attribute."
             )
+        pusher = self._pusher(num_steps)
         return PyPIConGPUSpecies(
             name=self.name,
             **requirements,
             shape=self._shape(default_particle_shape),
-            pusher=self._pusher(),
+            pusher=pusher,
         )
 
     def picongpu_get_mass_si(self) -> float:
@@ -286,6 +511,25 @@ class Species(PICMI_Species):
     def register_requirements(self, requirements):
         for requirement in requirements:
             self._requirements = resolving_add(requirement, self._requirements)
+
+
+@contextmanager
+def pusher_translation(species, num_steps):
+    """Resolve composite pushers for every translation within one Simulation.
+
+    Secondary translations (initialisation operations, diagnostics, collisions)
+    call ``Species.get_as_pypicongpu()`` without the step count.  Resolve the
+    composite pusher once here so all of them serialise the same single pusher
+    as the authoritative species definition, then clear the transient state.
+    """
+    composite_species = [one for one in species if isinstance(one.method, CompositePusher)]
+    try:
+        for one in composite_species:
+            one._prepare_pusher_translation(num_steps)
+        yield
+    finally:
+        for one in composite_species:
+            one._finish_pusher_translation()
 
 
 def particle_type_requirements(particle_type):

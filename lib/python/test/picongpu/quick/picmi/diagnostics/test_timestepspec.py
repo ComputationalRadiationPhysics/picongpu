@@ -153,6 +153,17 @@ class TestTimeStepSpec(TestCase):
             with self.subTest(ts=ts, indices=indices):
                 assert _indices(ts.get_as_pypicongpu(TIME_STEP_SIZE, INDEX_MAX)) == indices
 
+    def test_get_as_steps_matches_backend_translation(self):
+        # ``get_as_steps`` is the shared translation used by
+        # ``get_as_pypicongpu``; both must resolve to the same slices.
+        for ts, _indices_expected in TESTCASES_IN_STEPS:
+            with self.subTest(ts=ts):
+                resolved = [
+                    slice(spec.start, spec.stop, spec.step)
+                    for spec in ts.get_as_pypicongpu(TIME_STEP_SIZE, INDEX_MAX).specs
+                ]
+                assert ts.get_as_steps(INDEX_MAX) == resolved
+
     def test_construct_from_instance(self):
         """
         This tests another branch of the constructor, i.e., a copy constructor.
