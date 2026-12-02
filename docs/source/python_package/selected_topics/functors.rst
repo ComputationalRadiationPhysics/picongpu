@@ -119,26 +119,49 @@ The imports used in this part of the page are:
    :end-before: END-PARTICLE-FUNCTOR
 
 The ``particle`` argument provides access to the particle's attributes
-through ``particle.get("...")``:
+through ``particle.get("...")``.  The predefined functor-facing attributes
+and their meanings are listed in the table below.
 
-* ``"position"``:
-  a 3D vector; the keyword arguments ``origin``
-  (``"total"`` (default), ``"local"``, ``"global"``,
-  ``"moving_window"`` or ``"local_with_guards"``),
-  ``precision`` (``"cell"`` (default) or ``"sub_cell"``)
-  and ``unit`` (``"cell"`` (default), ``"pic"`` or ``"si"``)
-  select the reference frame, the resolution and the units.
-  (``"cell"`` is only available as an ``origin`` for derived-field and
-  filter functors, not for binning functors.)
-* ``"momentum"`` / ``"momentumPrev1"``:
-  the 3D momentum (index it as
-  ``px, py, pz = particle.get("momentum")``).
-* ``"mass"``, ``"charge"``, ``"weighting"``:
-  the particle's mass, charge and statistical weight.
-* ``"gamma"``, ``"kinetic energy"``, ``"velocity"``:
-  derived quantities, computed from mass and momentum.
-* any further attribute name:
-  rendered as a particle-attribute access in the generated code.
+``"position"`` is the only accessor that takes additional keyword arguments,
+which select the reference frame, the resolution and the units:
+
+* ``origin``: ``"total"`` (default), ``"local"``, ``"global"``,
+  ``"moving_window"`` or ``"local_with_guards"``.  ``"cell"`` is available
+  for derived-field and filter functors, not for binning functors.
+* ``precision``: ``"cell"`` (default) or ``"sub_cell"``.
+* ``unit``: ``"cell"`` (default), ``"pic"`` or ``"si"``.  The returned
+  quantity depends on this: ``"cell"`` is a dimensionless cell coordinate,
+  ``"si"`` is already converted to metres, and ``"pic"`` is in internal
+  PIConGPU length units.  The generated ``getUnit()`` is a single scalar, so
+  ``"pic"`` assumes an isotropic cell size; anisotropic cells are not
+  represented per axis.
+
+The table is generated at
+documentation-build time from the Python registry
+(``pypicongpu.species.attribute.registry.ATTRIBUTE_REGISTRY``), which mirrors
+``include/picongpu/param/speciesAttributes.param`` and
+``include/picongpu/unitless/speciesAttributes.unitless``; the unit dimension is
+listed as the powers of the seven SI base units (L, M, T, I, Θ, N, J).  The
+generated C++ keeps the stored identifier (e.g. ``"id"`` is ``particleId`` and
+``"E"`` is ``probeE``).
+
+.. particle-attribute-table::
+
+The vector attributes (``position``, ``momentum``, ``"previous momentum"``,
+``"E"``, ``"B"``) return a plain tuple, so they can be
+indexed or unpacked just like ``momentum`` (``x, y, z =
+particle.get("E")`` or ``ex = particle.get("E")[0]``); the tested
+example below uses the indexed form.
+
+A derived-field functor may also return the whole vector
+(``return particle.get("E")``); its return type is then the registry's
+C++ vector type.  Binning and filter functors must reduce it to a scalar
+component.
+
+.. literalinclude:: ../snippets/selected_topics/particle_functors.py
+   :language: python
+   :start-after: BEGIN-EXTENDED-ATTRIBUTES
+   :end-before: END-EXTENDED-ATTRIBUTES
 
 The function body is written with `sympy <https://www.sympy.org/>`__
 expressions -- it is never executed as plain Python,
@@ -165,10 +188,17 @@ its first argument declares what the returned quantity *means*:
   interprets the result as a single-particle property.
   The generated code symbolically divides the weighting out of the
   scaling-sensitive symbols (``"mass"``, ``"charge"``,
-  ``"kinetic energy"``), so e.g. a mass functor returns the physical
-  particle mass rather than the macroparticle mass, while per-particle
-  quantities such as momentum, velocity, position and
-  ``"damped_weighting"`` are already unaffected.
+  ``"kinetic energy"``, and ``"charge state"`` / ``boundElectrons``), so
+  e.g. a mass functor returns the physical particle mass rather than the
+  macroparticle mass.  Per-particle quantities such as momentum, velocity,
+  position and ``"damped weighting"`` are already unaffected.
+  The C++ ``WeightingPower`` trait of ``momentum``, ``momentumPrev1`` and
+  ``weighting`` is ``1`` (their macro-particle bookkeeping), but they are
+  deliberately *not* divided by the weighting here: momentum is taken as an
+  already per-particle quantity, and dividing the weighting by itself would
+  be meaningless.  These exceptions live in the registry
+  (``physical_weighting_power``), which is the single source of truth for
+  the rescaling.
 
 .. literalinclude:: ../snippets/selected_topics/particle_functors.py
    :language: python
@@ -222,9 +252,20 @@ sympy expression built from ``sympy.Symbol("sim.unit.mass()")`` and friends
 
 Because a functor or filter accesses concrete particle attributes, using one
 with a species registers those attributes on that species (via
-``Species.register_requirements``): a functor reading ``"momentumPrev1"``, for
-instance, adds the ``momentumPrev1`` attribute to the species it is used with,
-so the attribute need not be declared by hand.
+``Species.register_requirements``): a functor reading ``"previous momentum"``,
+for instance, adds the ``momentumPrev1`` attribute to the species it is used with,
+so the attribute need not be declared by hand.  The registry drives this
+registration, so every attribute listed above (including the internal ones) is
+registered automatically.  Registering a plugin-internal attribute only
+allocates its storage on the species; it does **not** enable the consuming
+plugin, and it costs memory per particle — register only what a functor really
+reads.
+
+Attribute names are validated when the input file is generated.  An unknown
+name raises a clear Python error instead of silently emitting an undefined C++
+identifier; when a custom template directory is configured this check is
+relaxed, because such templates may extend ``speciesAttributes.param`` with
+attributes the Python registry cannot know about.
 
 .. _particle-filters:
 
@@ -248,16 +289,3 @@ gives a "species" that contains only the selected particles:
 The name of the filtered species is
 ``<species name>_<filter name>``,
 which is also what you will find in the output files.
-
-.. note::
-
-   Deep dive:
-   functors are compiled into the binary -- binning expressions as
-   ``ALPAKA_FN_ACC`` lambdas, derived attributes (file output) as
-   ``DINLINE`` call operators of generated functor structs -- in
-   ``binningSetup.param`` / ``fileOutput.param``
-   (see :ref:`the binning plugin documentation <usage-plugins-binningPlugin>`
-   for the underlying C++ implementation).
-   A functor that cannot be expressed in terms of the available
-   particle attributes will fail at input-file generation
-   with a message pointing at the offending expression.

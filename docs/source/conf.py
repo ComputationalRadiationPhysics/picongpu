@@ -59,6 +59,7 @@ extensions = [
     "myst_parser",
     "sphinx.ext.autosectionlabel",
     "legacy_migration_tables",
+    "particle_attribute_table",
     "repo_relative_links",
 ]
 
