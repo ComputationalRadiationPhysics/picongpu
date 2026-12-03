@@ -88,7 +88,7 @@ In this case, you can use one of the following:
         `pipx <https://pipx.pypa.io/>`__ installs and runs Python applications
         in isolated environments. Like ``uv``, ``pipx run`` reads the
         `PEP 723 inline script metadata <https://peps.python.org/pep-0723/>`__
-        and accepts git URLs.
+        and installs the declared dependencies.
         Install it with
 
         .. literalinclude:: ../snippets/running_simulation/pipx_install.sh
@@ -305,16 +305,16 @@ it might be beneficial to install PIConGPU manually
 (e.g., in order to harmonise the version used in a project).
 You can install PIConGPU via ``pip`` via:
 
-.. literalinclude:: ../snippets/running_simulation/pip_install_from_git.sh
+.. literalinclude:: ../snippets/running_simulation/pip_install.sh
    :language: bash
-   :start-after: BEGIN-PIP-INSTALL-FROM-GIT
-   :end-before: END-PIP-INSTALL-FROM-GIT
+   :start-after: BEGIN-PIP-INSTALL
+   :end-before: END-PIP-INSTALL
 
-We recommend to replace the ``@dev`` with a specific ``@<commit hash>`` to fix the version.
+We recommend to pin a specific version (for example ``picongpu==<version>``) to fix the version.
 We recommend to install into a `virtual environment <https://packaging.python.org/en/latest/guides/installing-using-pip-and-virtual-environments/>`__ (e.g. via `venv <https://docs.python.org/3/library/venv.html>`__, `uv <https://docs.astral.sh/uv/>`__, `mamba <https://mamba.readthedocs.io/>`__, ...)
 
-This has downloaded the full source code of PIConGPU under the hood
-and has made the Python library and tooling available.
+This has installed the PIConGPU Python package, including the bundled C++ sources,
+under the hood and has made the Python library and tooling available.
 You can simply run the script as Python script (from your environment):
 
 .. literalinclude:: ../snippets/running_simulation/python_input.sh

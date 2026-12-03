@@ -2,7 +2,7 @@
 # /// script
 # dependencies = [
 #   "numpy",
-#   "picongpu @ git+https://github.com/ComputationalRadiationPhysics/picongpu@dev#subdirectory=lib/python"
+#   "picongpu"
 # ]
 # ///
 """

@@ -90,7 +90,7 @@ Input files can carry `PEP 723 inline script metadata <https://peps.python.org/p
 (all snippets in the repository carry it, too).
 Tools like `uv <https://docs.astral.sh/uv/>`__ and `pipx <https://pipx.pypa.io/>`__ and others can use this to install necessary dependencies on-the-fly.
 We recommend this approach to fix the version of PIConGPU you are running in your script.
-In order to do so, replace the ``@dev`` with a concrete ``@<commit hash>``.
+In order to do so, pin a concrete version (for example ``picongpu==<version>``).
 This will make your input file reproducible and clearly document the version to everyone encountering it.
 See :ref:`Running Your Simulation <python_package/foundations/running_simulation:Running Your Simulation>` for more details on actually running your script.
 
