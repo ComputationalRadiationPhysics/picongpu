@@ -44,7 +44,7 @@ you can simply run::
 You can also run it without installing anything
 using the `uv <https://docs.astral.sh/uv/>`__ tool::
 
-  uv run --with="picongpu @ git+https://github.com/ComputationalRadiationPhysics/picongpu@dev#subdirectory=lib/python" picrc-builder
+  uv run --with=picongpu picrc-builder
 
 The canonical location for the generated file is
 ``$XDG_CONFIG_HOME/picongpu/picongpurc.toml``,
