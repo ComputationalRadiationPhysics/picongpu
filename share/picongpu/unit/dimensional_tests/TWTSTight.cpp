@@ -139,19 +139,23 @@ struct twtsTightNumberTest
         float3_T const refBfieldT = precisionCast<float_T>(refBfield);
         // Relative tolerance for the small-waist field comparison with the Mathematica reference.
         float_T const epsilonSmallWaist = std::is_same<float_T, float_64>::value ? float_T(5.0e-13) : float_T(5.0e-5);
-        /* The scaled ratio in besselJOverI0() (BesselRatios.hpp) uses exp(abs(Im(q))-a).
+        /* The Bessel ratio has an exponential factor exp(abs(Im(q))-a), evaluated
+         * explicitly in the scaled branch and implicitly in the direct branch.
          * The Bessel arguments q and a are computed separately from position and beam parameters.
          * Since abs(Im(q)) is close to a near the beam axis, rounding in those inputs can
-         * perturb the exponent by an amount proportional to a * machine epsilon. */
+         * perturb the exponent by an amount proportional to a * machine epsilon.
+         * Allow for this sensitivity in both reference and host/device comparisons,
+         * including small waists: accurate Bessel evaluations can still differ when
+         * the host and device round their arguments differently. */
         float_64 const k = 2.0 * PI / 800.0e-9;
         float_T const a = float_T(k * k * waist * waist * std::sin(PI / 36.0) / 2.0);
-        float_T const epsilonAlgebra
-            = math::max(epsilonSmallWaist, float_T(8) * a * std::numeric_limits<float_T>::epsilon());
+        float_T const epsilonArgumentRounding = float_T(8) * a * std::numeric_limits<float_T>::epsilon();
+        float_T const epsilonAlgebra = math::max(epsilonSmallWaist, epsilonArgumentRounding);
         // Allow for accumulated host/device rounding differences in the field expressions.
-        float_T const epsilonSmallWaistHostDevice = std::is_same<float_T, float_64>::value
-                                                        ? float_T(5.0e-15)
-                                                        : float_T(8) * std::numeric_limits<float_T>::epsilon();
-        float_T const epsilonHostDevice = waist == 2.5e-6 ? epsilonSmallWaistHostDevice : epsilonAlgebra;
+        float_T const epsilonHostDeviceFloor = std::is_same<float_T, float_64>::value
+                                                   ? float_T(5.0e-15)
+                                                   : float_T(8) * std::numeric_limits<float_T>::epsilon();
+        float_T const epsilonHostDevice = math::max(epsilonHostDeviceFloor, epsilonArgumentRounding);
         INFO(
             "waist = " << waist << ", zSign = " << zSign
                        << ", field precision bits = " << std::numeric_limits<float_T>::digits);
