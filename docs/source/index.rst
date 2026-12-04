@@ -88,6 +88,7 @@ the section that answers your question.
 
    models/pic
    models/AOFDTD
+   usage/domainDefinitions
    models/lasers
    models/total_field_scattered_field
    models/shapes
@@ -116,6 +117,7 @@ the section that answers your question.
    usage/input
    usage/recipes
    usage/expert
+   usage/troubleshooting
 
 .. toctree::
    :caption: Development
