@@ -288,7 +288,8 @@ namespace picongpu
             ISAAC_HOST_DEVICE_INLINE isaac_float_dim<featureDim> getAttribute() const
             {
                 auto const particle = frame[i];
-                float3_X const mom = particle[momentum_];
+                // divide by weighting to get single particle momentum
+                float3_X const mom = particle[momentum_] / particle[weighting_];
                 return isaac_float_dim<featureDim>(mom[0], mom[1], mom[2]);
             }
 
