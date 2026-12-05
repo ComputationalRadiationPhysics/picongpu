@@ -95,6 +95,7 @@ the section that answers your question.
    models/field_ionization
    models/collisional_ionization
    models/binary_collisions
+   models/fusion
    models/atomic_physics
 
 .. toctree::
