@@ -233,6 +233,22 @@ The available distributions are:
       :start-at: bunch = picmi.GaussianBunchDistribution
       :end-before: electrons = picmi.Species
 
+:class:`~picongpu.picmi.distribution.FromOpenPMDDistribution`
+   Seeds a species' density from the openPMD output of a previous run
+   (a single scalar dataset; not a particle list). ``file_path``,
+   ``dataset_name`` and ``iteration`` select the data, the optional
+   ``offset`` (default ``[0, 0, 0]``) shifts it in cells and
+   ``default_density`` fills cells without a corresponding file value (in
+   units of ``BASE_DENSITY_SI``). The dataset orientation follows the native
+   openPMD ``axisLabels``/``dataOrder`` handling (only the ``C`` data order is
+   supported), and no openPMD unit metadata is interpreted. This profile
+   requires a build with the openPMD API enabled.
+
+   .. literalinclude:: ../snippets/selected_topics/from_openpmd_distribution.py
+      :language: python
+      :start-at: density = picmi.FromOpenPMDDistribution
+      :end-before: electrons = picmi.Species
+
 The reference density used to normalize the code units is
 ``simulation.picongpu_base_density`` (default ``1.0e25`` m⁻³).
 

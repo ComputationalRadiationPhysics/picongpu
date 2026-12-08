@@ -177,6 +177,36 @@ namespace picongpu
             using init_{{{placed_species_initial.typename}}} = CylindricalImpl<init_{{{placed_species_initial.typename}}}_CylindricalParam>;
             {{/profile.type_cylinder}}
 
+            {{#profile.type_fromopenpmd}}
+            /** generate the initial macroparticle position for species "{{{placed_species_initial.name}}}" ({{{placed_species_initial.typename}}})
+             *
+             * @note the density may be further modified from this profile by the densityRatio of the species, set in
+             *  the init-pipeline.
+             */
+            struct init_{{{placed_species_initial.typename}}}_FromOpenPMDParam
+            {
+                //! Path to the openPMD input file
+                static constexpr char const* filename = "{{{profile.filename}}}";
+
+                //! Name of the scalar dataset inside the file
+                static constexpr char const* datasetName = "{{{profile.datasetName}}}";
+
+                //! Iteration inside the file (only file, not related to the current simulation time iteration)
+                static constexpr uint32_t iteration = {{{profile.iteration}}};
+
+                //! Offset in the file in cells: each value is density at (total cell index - offset)
+                static constexpr DataSpace<simDim> offset
+                    = DataSpace<DIM3>({{{profile.offset.x}}}, {{{profile.offset.y}}}, {{{profile.offset.z}}}).shrink<simDim>();
+
+                //! Default value to be used for cells with no corresponding file value
+                static constexpr float_X defaultDensity = static_cast<float_X>({{{profile.defaultDensity}}});
+            };
+
+#if (ENABLE_OPENPMD == 1)
+            using init_{{{placed_species_initial.typename}}} = FromOpenPMDImpl<init_{{{placed_species_initial.typename}}}_FromOpenPMDParam>;
+#endif
+            {{/profile.type_fromopenpmd}}
+
             {{#profile.type_freeformula}}
             struct init_{{{placed_species_initial.typename}}}_functor
             {

@@ -492,6 +492,28 @@ EXPECTED_FILES = {
             ("gaussian_bunch_setup/include/picongpu/param/speciesDefinition.param", "species_bunch"),
         ],
     },
+    "selected_topics/from_openpmd_distribution.py": {
+        "no_run": True,
+        "files": [
+            "from_openpmd_distribution_setup/include/picongpu/param/density.param",
+            "from_openpmd_distribution_setup/include/picongpu/param/memory.param",
+        ],
+        "file_contains": [
+            (
+                "from_openpmd_distribution_setup/include/picongpu/param/density.param",
+                "FromOpenPMDImpl<init_species_electrons_FromOpenPMDParam>",
+            ),
+            (
+                "from_openpmd_distribution_setup/include/picongpu/param/density.param",
+                'filename = "previous_run/density.h5"',
+            ),
+            # the native FromOpenPMDImpl requires fieldTmpNumSlots > 0
+            (
+                "from_openpmd_distribution_setup/include/picongpu/param/memory.param",
+                "constexpr uint32_t fieldTmpNumSlots = 1;",
+            ),
+        ],
+    },
     "selected_topics/multi_species.py": {
         "no_run": True,
         "files": [
