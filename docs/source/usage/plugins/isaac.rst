@@ -98,7 +98,7 @@ Other render methods than just glowing gas volumes are also available:
 * Fields can also be rendered as solid iso-surfaces.
   In this case, the slider determines at which threshold of the alpha value the surface is rendered.
 * Particle species can be rendered directly as sphere particles.
-  The color of the particles represents their momentum.
+  The color of the macro particles represents the momentum of their consituting particles (weighting independent).
 * 3D vector fields can be also displayed with the *vector field visualization method*.
   This uses **Line Integral Convolution (LIC)** to visualize the flow of the field.
   The flowing field itself is still rendered as glowing gas or iso-surfaces, but the direction of the vectors gets additionally visualized through motion.
