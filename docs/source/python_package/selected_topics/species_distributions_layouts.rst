@@ -241,12 +241,17 @@ The available distributions are:
    ``iteration`` select the data, the optional ``offset`` (default
    ``[0, 0, 0]``; negative values are supported) shifts it in cells and
    ``default_density`` fills cells without a corresponding file value (in
-   units of ``BASE_DENSITY_SI``). The file is an HDF5 or ADIOS2 openPMD file
-   holding the scalar dataset ``dataset_name`` in iteration ``iteration``, with
-   ``axisLabels`` metadata and ``C`` data order (the only supported order); its
-   orientation follows the native openPMD handling and no openPMD unit
-   metadata is interpreted. Running this profile requires a build with the
-   openPMD API available (see the "openPMD API" section of ``INSTALL.rst``, i.e.
+   units of ``BASE_DENSITY_SI``). The dataset must be a scalar dataset of type
+   ``float_X`` (a type mismatch causes errors), and its dimensionality must
+   match the simulation dimensionality. The file is an HDF5 or ADIOS2 openPMD
+   file holding the scalar dataset ``dataset_name`` in iteration ``iteration``,
+   with ``axisLabels`` metadata and ``C`` data order (the only supported order);
+   its orientation follows the native openPMD handling and no openPMD unit
+   metadata is interpreted. ``offset`` is relative to the *total* cell index,
+   including any moving-window slides (each file value is the density at "total
+   cell index - offset"); it is a 3-tuple whose z component is ignored on a 2D
+   grid. Running this profile requires a build with the openPMD API available
+   (see the "openPMD API" section of ``INSTALL.rst``, i.e.
    :ref:`the dependencies <install-dependencies>`).
 
    .. literalinclude:: ../snippets/selected_topics/from_openpmd_distribution.py

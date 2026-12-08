@@ -11,7 +11,7 @@ import pytest
 from pydantic import ValidationError
 
 from picongpu import picmi, templates
-from picongpu.picmi.grid import Cartesian3DGrid
+from picongpu.picmi.grid import Cartesian2DGrid, Cartesian3DGrid
 from picongpu.pypicongpu import species
 from picongpu.pypicongpu.collision import CollisionalPhysicsSetup
 from picongpu.pypicongpu.rendering.renderer import Renderer
@@ -23,6 +23,14 @@ ARBITRARY_GRID = Cartesian3DGrid(
     number_of_cells=[8, 8, 8],
     lower_boundary_conditions=["periodic", "periodic", "periodic"],
     upper_boundary_conditions=["periodic", "periodic", "periodic"],
+)
+
+ARBITRARY_GRID_2D = Cartesian2DGrid(
+    lower_bound=[0, 0],
+    upper_bound=[1, 1],
+    number_of_cells=[16, 16],
+    lower_boundary_conditions=["periodic", "periodic"],
+    upper_boundary_conditions=["periodic", "periodic"],
 )
 
 _ARBITRARY_VALUES = {
@@ -38,8 +46,8 @@ def _distribution(**kwargs):
     return picmi.FromOpenPMDDistribution(**dict(_ARBITRARY_VALUES) | kwargs)
 
 
-def _simulation(distribution=None):
-    solver = picmi.ElectromagneticSolver(method="Yee", grid=ARBITRARY_GRID)
+def _simulation(distribution=None, grid=ARBITRARY_GRID):
+    solver = picmi.ElectromagneticSolver(method="Yee", grid=grid)
     electrons = picmi.Species(
         name="electrons",
         particle_type="electron",
@@ -107,6 +115,12 @@ def test_iteration_upper_bound_rejected():
         species.operation.densityprofile.FromOpenPMD(filename="density.h5", datasetName="e_density", iteration=2**32)
 
 
+def test_iteration_upper_bound_renders():
+    """the accepted upper bound 2**32 - 1 renders as that literal uint32_t value"""
+    rendered = _render("density.param", _simulation(_distribution(iteration=2**32 - 1)))
+    assert "static constexpr uint32_t iteration = 4294967295;" in rendered
+
+
 def test_empty_file_path_rejected():
     with pytest.raises(ValidationError):
         _distribution(file_path="")
@@ -125,7 +139,8 @@ def test_offset_arity():
 
 
 def test_fill_in_not_active():
-    """the native profile has no moving-window fill-in, so a non-default value is rejected"""
+    """deactivating fill-in is rejected: the native profile always fills in, re-loading the
+    file part matching the current domain position whenever the functor is instantiated"""
     with pytest.raises(UnsupportedFeatureError, match="fill in"):
         _distribution(fill_in=False).get_as_pypicongpu(ARBITRARY_GRID)
 
@@ -158,6 +173,34 @@ def test_density_param_renders_native_struct():
     guard_start = rendered.index("#if (ENABLE_OPENPMD == 1)")
     alias_start = rendered.index("using init_species_electrons = FromOpenPMDImpl<")
     assert struct_start < guard_start < alias_start
+
+
+def test_2d_grid_renders_shrunk_offset():
+    """on a 2D grid the full DIM3 offset is emitted and shrunk with simDim; setup renders"""
+    rendered = _render("density.param", _simulation(grid=ARBITRARY_GRID_2D))
+    # the z component is present in the DIM3 literal but ignored by shrink<simDim>() in 2D
+    assert "DataSpace<DIM3>(1, -2, 3).shrink<simDim>()" in rendered
+    assert "struct init_species_electrons_FromOpenPMDParam" in rendered
+
+
+def test_two_species_get_distinct_from_openpmd_aliases():
+    """each species gets its own param struct/alias, with no name collision"""
+    solver = picmi.ElectromagneticSolver(method="Yee", grid=ARBITRARY_GRID)
+    sim = picmi.Simulation(
+        time_step_size=1,
+        max_steps=4,
+        solver=solver,
+        species=[
+            picmi.Species(name="electrons", particle_type="electron", initial_distribution=_distribution()),
+            picmi.Species(name="protons", particle_type="proton", initial_distribution=_distribution()),
+        ],
+        layouts=[picmi.PseudoRandomLayout(n_macroparticles_per_cell=1)] * 2,
+    )
+    rendered = _render("density.param", sim)
+    assert "struct init_species_electrons_FromOpenPMDParam" in rendered
+    assert "struct init_species_protons_FromOpenPMDParam" in rendered
+    assert "using init_species_electrons = FromOpenPMDImpl<init_species_electrons_FromOpenPMDParam>;" in rendered
+    assert "using init_species_protons = FromOpenPMDImpl<init_species_protons_FromOpenPMDParam>;" in rendered
 
 
 def test_no_collisions_allocates_field_tmp_slot():

@@ -58,7 +58,9 @@ class FromOpenPMDDistribution(Distribution):
     """density for cells without a corresponding file value, in BASE_DENSITY_SI"""
 
     def check(self, *_):
-        """Reject moving-window fill-in, which the native profile does not implement."""
+        """Reject deactivating fill-in (``fill_in=False``): the native profile always fills in,
+        re-loading the file part matching the current domain position whenever the functor is
+        instantiated."""
         util.unsupported("fill in not active", self.fill_in, True)
 
     def __call__(self, x, y, z):
