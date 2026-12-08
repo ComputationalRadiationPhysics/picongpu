@@ -7,9 +7,12 @@ License: GPLv3+
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from ....grid import Vec3_int
+
+_INT32_MIN = -(2**31)
+_INT32_MAX = 2**31 - 1
 
 
 class FromOpenPMD(BaseModel):
@@ -19,6 +22,12 @@ class FromOpenPMD(BaseModel):
     Binds the native ``densityProfiles::FromOpenPMDImpl``. A single scalar
     dataset is read; its orientation follows the openPMD ``axisLabels`` and
     ``dataOrder`` metadata (only the native ``C`` data order is supported).
+
+    A value at file index ``i`` sets the density of total cell ``i + offset``
+    (equivalently, total cell ``T`` reads file index ``T - offset``), so a
+    positive ``offset`` means the file values start at file index ``offset``. In
+    the compressed native phrasing, each file value is the density at "total
+    cell index - offset".
 
     The native build-time option to leave the filename empty and supply a
     "runtime density file" via the command line is not represented here; a real
@@ -41,3 +50,13 @@ class FromOpenPMD(BaseModel):
 
     defaultDensity: float = 0.0
     """density for cells without a corresponding file value, in BASE_DENSITY_SI"""
+
+    @field_validator("offset", mode="after")
+    @classmethod
+    def _validate_offset_range(cls, offset):
+        if not all(_INT32_MIN <= component <= _INT32_MAX for component in offset):
+            raise ValueError(
+                f"All offset components must fit into a signed 32-bit integer "
+                f"[{_INT32_MIN}, {_INT32_MAX}]. You gave: {offset}."
+            )
+        return offset

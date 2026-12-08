@@ -5,11 +5,14 @@ Authors: Julian Lenz
 License: GPLv3+
 """
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from ...pypicongpu import species, util
 from .._copy_attributes import default_converts_to
 from .Distribution import Distribution
+
+_INT32_MIN = -(2**31)
+_INT32_MAX = 2**31 - 1
 
 
 @default_converts_to(
@@ -25,9 +28,12 @@ class FromOpenPMDDistribution(Distribution):
     Seed a species' density from the openPMD data of a previous run.
 
     The density field is read through PIConGPU's ``CreateDensity`` path (not as
-    a particle list): every value in the selected scalar dataset defines the
-    density in the cell with the corresponding total cell index minus
-    ``offset``. Cells without a matching file value use ``default_density``.
+    a particle list): a value at file index ``i`` sets the density of total cell
+    ``i + offset`` (equivalently, total cell ``T`` reads file index
+    ``T - offset``), so a positive ``offset`` means the file values start at
+    file index ``offset``. In the compressed native phrasing, each file value is
+    the density at "total cell index - offset". Cells without a matching file
+    value use ``default_density``.
 
     Only a single dataset is read and its orientation follows the native
     ``axisLabels``/``dataOrder`` handling (only the ``C`` data order is
@@ -39,8 +45,7 @@ class FromOpenPMDDistribution(Distribution):
     ``file_path``.
     """
 
-    file_path: str = Field(min_length=1, description="path to the openPMD input file")
-    """path to the openPMD input file (must not be empty)"""
+    file_path: str = Field(min_length=1, description="path to the openPMD input file (must not be empty)")
 
     dataset_name: str
     """name of the scalar density dataset inside the file"""
@@ -56,6 +61,16 @@ class FromOpenPMDDistribution(Distribution):
 
     default_density: float = 0.0
     """density for cells without a corresponding file value, in BASE_DENSITY_SI"""
+
+    @field_validator("offset", mode="after")
+    @classmethod
+    def _validate_offset_range(cls, offset):
+        if not all(_INT32_MIN <= component <= _INT32_MAX for component in offset):
+            raise ValueError(
+                f"All offset components must fit into a signed 32-bit integer "
+                f"[{_INT32_MIN}, {_INT32_MAX}]. You gave: {offset}."
+            )
+        return offset
 
     def check(self, *_):
         """Reject deactivating fill-in (``fill_in=False``): the native profile always fills in,

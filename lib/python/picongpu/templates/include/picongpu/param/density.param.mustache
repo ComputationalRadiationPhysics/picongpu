@@ -204,6 +204,8 @@ namespace picongpu
 
 #if (ENABLE_OPENPMD == 1)
             using init_{{{placed_species_initial.typename}}} = FromOpenPMDImpl<init_{{{placed_species_initial.typename}}}_FromOpenPMDParam>;
+#else
+#error "FromOpenPMD density profile requires a PIConGPU build with the openPMD API (ENABLE_OPENPMD=1)"
 #endif
             {{/profile.type_fromopenpmd}}
 

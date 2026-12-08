@@ -245,12 +245,17 @@ The available distributions are:
    ``float_X`` (a type mismatch causes errors), and its dimensionality must
    match the simulation dimensionality. The file is an HDF5 or ADIOS2 openPMD
    file holding the scalar dataset ``dataset_name`` in iteration ``iteration``,
-   with ``axisLabels`` metadata and ``C`` data order (the only supported order);
-   its orientation follows the native openPMD handling and no openPMD unit
-   metadata is interpreted. ``offset`` is relative to the *total* cell index,
-   including any moving-window slides (each file value is the density at "total
-   cell index - offset"); it is a 3-tuple whose z component is ignored on a 2D
-   grid. Running this profile requires a build with the openPMD API available
+   with ``C`` data order (the only supported order); its orientation follows
+   the native openPMD handling and no openPMD unit metadata is interpreted.
+   ``axisLabels`` is optional: when it is absent, x-y-z order is assumed, so a
+   z-y-x file must carry the attribute (unknown labels are rejected at load).
+   ``offset`` maps file indices to cells: a value at file index ``i`` sets the
+   density of total cell ``i + offset`` (equivalently, total cell ``T`` reads
+   file index ``T - offset``), so a positive ``offset`` means the file values
+   start at file index ``offset``. In the compressed native phrasing, each file
+   value is the density at "total cell index - offset"; the index is the
+   *total* cell index, including any moving-window slides. ``offset`` is a
+   3-tuple whose z component is ignored on a 2D grid. Running this profile requires a build with the openPMD API available
    (see the "openPMD API" section of ``INSTALL.rst``, i.e.
    :ref:`the dependencies <install-dependencies>`).
 

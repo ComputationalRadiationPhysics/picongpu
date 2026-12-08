@@ -145,9 +145,30 @@ def test_fill_in_not_active():
         _distribution(fill_in=False).get_as_pypicongpu(ARBITRARY_GRID)
 
 
-def test_mandatory():
+@pytest.mark.parametrize("missing", ["file_path", "dataset_name", "iteration"])
+def test_mandatory(missing):
+    """each of file_path, dataset_name and iteration is required"""
+    values = {key: value for key, value in _ARBITRARY_VALUES.items() if key != missing}
     with pytest.raises(ValidationError):
-        picmi.FromOpenPMDDistribution()
+        picmi.FromOpenPMDDistribution(**values)
+
+
+def test_pypicongpu_rejects_empty_filename():
+    """the pypicongpu model enforces Field(min_length=1) on filename itself"""
+    with pytest.raises(ValidationError):
+        species.operation.densityprofile.FromOpenPMD(filename="", datasetName="e_density", iteration=0)
+
+
+def test_offset_int32_bounds():
+    """DataSpace holds int32: components outside [-2**31, 2**31 - 1] are rejected on both models"""
+    with pytest.raises(ValidationError):
+        _distribution(offset=(2**31, 0, 0))
+    with pytest.raises(ValidationError):
+        species.operation.densityprofile.FromOpenPMD(
+            filename="density.h5", datasetName="e_density", iteration=0, offset=(-(2**31) - 1, 0, 0)
+        )
+    # the inclusive bounds themselves are accepted
+    assert _distribution(offset=(2**31 - 1, -(2**31), 0)).offset == (2**31 - 1, -(2**31), 0)
 
 
 def test_used_as_species_density_input():
@@ -167,12 +188,27 @@ def test_density_param_renders_native_struct():
     assert "static constexpr uint32_t iteration = 7;" in rendered
     assert "DataSpace<DIM3>(1, -2, 3).shrink<simDim>()" in rendered
     assert "static constexpr float_X defaultDensity = static_cast<float_X>(0.25);" in rendered
-    assert "using init_species_electrons = FromOpenPMDImpl<init_species_electrons_FromOpenPMDParam>;" in rendered
     # native shape: the param struct is unconditional, only the alias is guarded
     struct_start = rendered.index("struct init_species_electrons_FromOpenPMDParam")
     guard_start = rendered.index("#if (ENABLE_OPENPMD == 1)")
     alias_start = rendered.index("using init_species_electrons = FromOpenPMDImpl<")
     assert struct_start < guard_start < alias_start
+    # the *specific* alias sits inside the openPMD guard, followed by a diagnostic
+    assert (
+        "#if (ENABLE_OPENPMD == 1)\n"
+        "            using init_species_electrons = FromOpenPMDImpl<init_species_electrons_FromOpenPMDParam>;\n"
+        "#else"
+    ) in rendered
+    assert (
+        '#error "FromOpenPMD density profile requires a PIConGPU build with the openPMD API (ENABLE_OPENPMD=1)"'
+    ) in rendered
+
+
+def test_defaults_render_as_native_literals():
+    """default_density=0.0 and offset=(0, 0, 0) render as the expected literals"""
+    rendered = _render("density.param", _simulation(_distribution(default_density=0.0, offset=(0, 0, 0))))
+    assert "static constexpr float_X defaultDensity = static_cast<float_X>(0.0);" in rendered
+    assert "DataSpace<DIM3>(0, 0, 0).shrink<simDim>()" in rendered
 
 
 def test_2d_grid_renders_shrunk_offset():
