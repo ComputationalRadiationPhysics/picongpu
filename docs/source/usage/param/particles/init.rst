@@ -97,6 +97,18 @@ Temperature
 .. doxygentypedef:: picongpu::particles::manipulators::unary::FreeTemperature
    :project: PIConGPU
 
+.. doxygenstruct:: picongpu::particles::manipulators::unary::TemperatureFromOpenPMD
+   :project: PIConGPU
+
+ChargeState
+~~~~~~~~~~~
+
+.. doxygentypedef:: picongpu::particles::manipulators::unary::ChargeState
+   :project: PIConGPU
+
+.. doxygenstruct:: picongpu::particles::manipulators::unary::ChargeStateFromOpenPMD
+   :project: PIConGPU
+
 Derive (binary manipulator)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
