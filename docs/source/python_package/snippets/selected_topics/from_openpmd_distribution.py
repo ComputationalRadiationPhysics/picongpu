@@ -13,6 +13,11 @@ License: GPLv3+
 Seeds a species' density from the openPMD output of a previous run.
 """
 
+# Illustrative snippet: it only configures the profile and writes the input
+# files. Running the resulting setup requires an openPMD file from a previous
+# run, which the user must supply -- no such file ships with PIConGPU. The
+# documentation test harness only generates these inputs.
+
 from pathlib import Path
 
 from picongpu import picmi

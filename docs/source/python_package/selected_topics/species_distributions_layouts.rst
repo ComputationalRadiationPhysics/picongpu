@@ -235,14 +235,19 @@ The available distributions are:
 
 :class:`~picongpu.picmi.distribution.FromOpenPMDDistribution`
    Seeds a species' density from the openPMD output of a previous run
-   (a single scalar dataset; not a particle list). ``file_path``,
-   ``dataset_name`` and ``iteration`` select the data, the optional
-   ``offset`` (default ``[0, 0, 0]``) shifts it in cells and
+   (a single scalar dataset; not a particle list). ``file_path`` must point at
+   an openPMD file produced by a previous run; the snippet below is
+   illustrative and no such file ships with PIConGPU. ``dataset_name`` and
+   ``iteration`` select the data, the optional ``offset`` (default
+   ``[0, 0, 0]``; negative values are supported) shifts it in cells and
    ``default_density`` fills cells without a corresponding file value (in
-   units of ``BASE_DENSITY_SI``). The dataset orientation follows the native
-   openPMD ``axisLabels``/``dataOrder`` handling (only the ``C`` data order is
-   supported), and no openPMD unit metadata is interpreted. This profile
-   requires a build with the openPMD API enabled.
+   units of ``BASE_DENSITY_SI``). The file is an HDF5 or ADIOS2 openPMD file
+   holding the scalar dataset ``dataset_name`` in iteration ``iteration``, with
+   ``axisLabels`` metadata and ``C`` data order (the only supported order); its
+   orientation follows the native openPMD handling and no openPMD unit
+   metadata is interpreted. Running this profile requires a build with the
+   openPMD API available (see the "openPMD API" section of ``INSTALL.rst``, i.e.
+   :ref:`the dependencies <install-dependencies>`).
 
    .. literalinclude:: ../snippets/selected_topics/from_openpmd_distribution.py
       :language: python

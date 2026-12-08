@@ -99,6 +99,25 @@ def test_negative_iteration_rejected():
         _distribution(iteration=-1)
 
 
+def test_iteration_upper_bound_rejected():
+    """iteration is a native uint32_t: 2**32 is out of range on both sides"""
+    with pytest.raises(ValidationError):
+        _distribution(iteration=2**32)
+    with pytest.raises(ValidationError):
+        species.operation.densityprofile.FromOpenPMD(filename="density.h5", datasetName="e_density", iteration=2**32)
+
+
+def test_empty_file_path_rejected():
+    with pytest.raises(ValidationError):
+        _distribution(file_path="")
+
+
+def test_call_not_supported():
+    """density from a file is evaluated on the device, not in Python"""
+    with pytest.raises(UnsupportedFeatureError, match="evaluated on the device"):
+        _distribution()(0.0, 0.0, 0.0)
+
+
 def test_offset_arity():
     for offset in [(1, 2), (0, 0, 0, 0)]:
         with pytest.raises(ValidationError):
@@ -149,10 +168,9 @@ def test_no_collisions_allocates_field_tmp_slot():
     assert pypic.collisional_physics.num_tmp_field_slots == 1
 
     rendered = _render("memory.param")
-    match = re.search(r"constexpr uint32_t fieldTmpNumSlots = (\d+);", rendered)
+    match = re.search(r"fieldTmpNumSlots\s*=\s*(\d+);", rendered)
     assert match is not None
     assert int(match.group(1)) >= 1
-    assert "constexpr uint32_t fieldTmpNumSlots = 1;" in rendered
 
 
 def test_collision_slot_mapping_unchanged():

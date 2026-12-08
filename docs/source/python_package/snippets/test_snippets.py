@@ -499,6 +499,11 @@ EXPECTED_FILES = {
             "from_openpmd_distribution_setup/include/picongpu/param/memory.param",
         ],
         "file_contains": [
+            # the profile is wired into the init pipeline
+            (
+                "from_openpmd_distribution_setup/include/picongpu/param/speciesInitialization.param",
+                "CreateDensity",
+            ),
             (
                 "from_openpmd_distribution_setup/include/picongpu/param/density.param",
                 "FromOpenPMDImpl<init_species_electrons_FromOpenPMDParam>",

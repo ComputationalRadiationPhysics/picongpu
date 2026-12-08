@@ -19,17 +19,21 @@ class FromOpenPMD(BaseModel):
     Binds the native ``densityProfiles::FromOpenPMDImpl``. A single scalar
     dataset is read; its orientation follows the openPMD ``axisLabels`` and
     ``dataOrder`` metadata (only the native ``C`` data order is supported).
+
+    The native build-time option to leave the filename empty and supply a
+    "runtime density file" via the command line is not represented here; a real
+    ``filename`` is required.
     """
 
     type_fromopenpmd: Literal[True] = True
 
-    filename: str
-    """path to the openPMD input file"""
+    filename: str = Field(min_length=1)
+    """path to the openPMD input file (must not be empty)"""
 
     datasetName: str
     """name of the scalar density dataset inside the file"""
 
-    iteration: int = Field(ge=0)
+    iteration: int = Field(ge=0, le=2**32 - 1)
     """openPMD iteration to read (unrelated to the simulation's own iteration)"""
 
     offset: Vec3_int = (0, 0, 0)
