@@ -52,7 +52,7 @@ class FromOpenPMDDistribution(Distribution):
     )
 
     offset: tuple[int, int, int] = (0, 0, 0)
-    """offset in cells (total cell index - offset) per x, y, z"""
+    """offset in cells (total cell index - offset) per x, y, z; may be negative"""
 
     default_density: float = 0.0
     """density for cells without a corresponding file value, in BASE_DENSITY_SI"""

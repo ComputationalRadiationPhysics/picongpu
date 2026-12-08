@@ -37,7 +37,7 @@ class FromOpenPMD(BaseModel):
     """openPMD iteration to read (unrelated to the simulation's own iteration)"""
 
     offset: Vec3_int = (0, 0, 0)
-    """offset in cells (total cell index - offset) per x, y, z"""
+    """offset in cells (total cell index - offset) per x, y, z; may be negative"""
 
     defaultDensity: float = 0.0
     """density for cells without a corresponding file value, in BASE_DENSITY_SI"""
