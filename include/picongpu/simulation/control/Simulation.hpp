@@ -201,11 +201,10 @@ namespace picongpu
             if(gridSize.size() == 2)
                 gridSize.push_back(1);
 
-            if(slidingWindow && devices[1] == 1)
-            {
-                std::cerr << "Invalid configuration. Can't use moving window with one device in Y direction"
-                          << std::endl;
-            }
+
+            PMACC_VERIFY_MSG(
+                !(slidingWindow && devices[1] == 1),
+                "Invalid configuration. Can't use moving window with one device in Y direction");
 
             DataSpace<simDim> gridSizeGlobal;
             DataSpace<simDim> gpus;
