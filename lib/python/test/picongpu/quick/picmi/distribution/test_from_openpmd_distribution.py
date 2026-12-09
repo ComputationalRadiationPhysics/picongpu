@@ -74,10 +74,10 @@ def test_full_translation():
     pypic = _distribution().get_as_pypicongpu(ARBITRARY_GRID)
     assert isinstance(pypic, species.operation.densityprofile.FromOpenPMD)
     assert pypic.filename == "previous_run/density.h5"
-    assert pypic.datasetName == "e_density"
+    assert pypic.dataset_name == "e_density"
     assert pypic.iteration == 7
     assert pypic.offset == (1, -2, 3)
-    assert pypic.defaultDensity == 0.25
+    assert pypic.default_density == 0.25
 
 
 def test_default_density_matches_native_default():
@@ -85,7 +85,7 @@ def test_default_density_matches_native_default():
     pypic = picmi.FromOpenPMDDistribution(
         file_path="density.h5", dataset_name="e_density", iteration=0
     ).get_as_pypicongpu(ARBITRARY_GRID)
-    assert pypic.defaultDensity == 0.0
+    assert pypic.default_density == 0.0
 
 
 def test_offset_matches_native_default():
@@ -99,7 +99,7 @@ def test_offset_matches_native_default():
 def test_default_density_not_unit_converted():
     """no openPMD unit metadata handling: the value is passed through unchanged"""
     pypic = _distribution(default_density=42.5).get_as_pypicongpu(ARBITRARY_GRID)
-    assert pypic.defaultDensity == 42.5
+    assert pypic.default_density == 42.5
 
 
 def test_negative_iteration_rejected():
@@ -108,17 +108,17 @@ def test_negative_iteration_rejected():
 
 
 def test_iteration_upper_bound_rejected():
-    """iteration is a native uint32_t: 2**32 is out of range on both sides"""
+    """iteration is bounded by the signed 32-bit range: 2**31 is out of range on both sides"""
     with pytest.raises(ValidationError):
-        _distribution(iteration=2**32)
+        _distribution(iteration=2**31)
     with pytest.raises(ValidationError):
-        species.operation.densityprofile.FromOpenPMD(filename="density.h5", datasetName="e_density", iteration=2**32)
+        species.operation.densityprofile.FromOpenPMD(filename="density.h5", dataset_name="e_density", iteration=2**31)
 
 
 def test_iteration_upper_bound_renders():
-    """the accepted upper bound 2**32 - 1 renders as that literal uint32_t value"""
-    rendered = _render("density.param", _simulation(_distribution(iteration=2**32 - 1)))
-    assert "static constexpr uint32_t iteration = 4294967295;" in rendered
+    """the accepted upper bound 2**31 - 1 renders as that literal uint32_t value"""
+    rendered = _render("density.param", _simulation(_distribution(iteration=2**31 - 1)))
+    assert "static constexpr uint32_t iteration = 2147483647;" in rendered
 
 
 def test_empty_file_path_rejected():
@@ -156,7 +156,7 @@ def test_mandatory(missing):
 def test_pypicongpu_rejects_empty_filename():
     """the pypicongpu model enforces Field(min_length=1) on filename itself"""
     with pytest.raises(ValidationError):
-        species.operation.densityprofile.FromOpenPMD(filename="", datasetName="e_density", iteration=0)
+        species.operation.densityprofile.FromOpenPMD(filename="", dataset_name="e_density", iteration=0)
 
 
 def test_offset_int32_bounds():
@@ -165,7 +165,7 @@ def test_offset_int32_bounds():
         _distribution(offset=(2**31, 0, 0))
     with pytest.raises(ValidationError):
         species.operation.densityprofile.FromOpenPMD(
-            filename="density.h5", datasetName="e_density", iteration=0, offset=(-(2**31) - 1, 0, 0)
+            filename="density.h5", dataset_name="e_density", iteration=0, offset=(-(2**31) - 1, 0, 0)
         )
     # the inclusive bounds themselves are accepted
     assert _distribution(offset=(2**31 - 1, -(2**31), 0)).offset == (2**31 - 1, -(2**31), 0)

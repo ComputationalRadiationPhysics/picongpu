@@ -39,16 +39,16 @@ class FromOpenPMD(BaseModel):
     filename: str = Field(min_length=1)
     """path to the openPMD input file (must not be empty)"""
 
-    datasetName: str
+    dataset_name: str
     """name of the scalar density dataset inside the file"""
 
-    iteration: int = Field(ge=0, le=2**32 - 1)
+    iteration: int = Field(ge=0, le=_INT32_MAX)
     """openPMD iteration to read (unrelated to the simulation's own iteration)"""
 
     offset: Vec3_int = (0, 0, 0)
     """offset in cells (total cell index - offset) per x, y, z; may be negative"""
 
-    defaultDensity: float = 0.0
+    default_density: float = 0.0
     """density for cells without a corresponding file value, in BASE_DENSITY_SI"""
 
     @field_validator("offset", mode="after")

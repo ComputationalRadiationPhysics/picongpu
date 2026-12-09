@@ -19,8 +19,6 @@ _INT32_MAX = 2**31 - 1
     species.operation.densityprofile.FromOpenPMD,
     conversions={
         "filename": "file_path",
-        "datasetName": "dataset_name",
-        "defaultDensity": "default_density",
     },
 )
 class FromOpenPMDDistribution(Distribution):
@@ -52,7 +50,7 @@ class FromOpenPMDDistribution(Distribution):
 
     iteration: int = Field(
         ge=0,
-        le=2**32 - 1,
+        le=_INT32_MAX,
         description="openPMD iteration to read (unrelated to the simulation's own iteration)",
     )
 

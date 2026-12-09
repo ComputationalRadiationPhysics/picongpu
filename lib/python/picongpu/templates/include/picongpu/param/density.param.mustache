@@ -189,7 +189,7 @@ namespace picongpu
                 static constexpr char const* filename = "{{{profile.filename}}}";
 
                 //! Name of the scalar dataset inside the file
-                static constexpr char const* datasetName = "{{{profile.datasetName}}}";
+                static constexpr char const* datasetName = "{{{profile.dataset_name}}}";
 
                 //! Iteration inside the file (only file, not related to the current simulation time iteration)
                 static constexpr uint32_t iteration = {{{profile.iteration}}};
@@ -199,7 +199,7 @@ namespace picongpu
                     = DataSpace<DIM3>({{{profile.offset.x}}}, {{{profile.offset.y}}}, {{{profile.offset.z}}}).shrink<simDim>();
 
                 //! Default value to be used for cells with no corresponding file value
-                static constexpr float_X defaultDensity = static_cast<float_X>({{{profile.defaultDensity}}});
+                static constexpr float_X defaultDensity = static_cast<float_X>({{{profile.default_density}}});
             };
 
 #if (ENABLE_OPENPMD == 1)
