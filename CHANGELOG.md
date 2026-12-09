@@ -1,6 +1,57 @@
 Changelog
 =========
 
+1.0.0
+-----
+
+**Date:** 2026-12-09
+
+PIConGPU 1.0.0 is the first stable release of the project. It consolidates the
+development since 0.8.0, most notably the PICMI-first Python input interface and the
+installable `picongpu` Python package, together with a large number of fixes and
+documentation updates. Only pull requests carrying the `changelog` or `affects latest
+release` label are listed below.
+
+**Bug Fixes:**
+- PIC:
+    - bug fix ipd ionization #5245
+    - control simulation lifetime #5368
+    - Fix classical temperature functor #5526
+    - Refactor PML data layout #5634
+- PMacc:
+    - Small pmacc fixes #5558
+    - fix signal handling #5605
+- plugins:
+    - Fix bugs in and refactor toSlice.hpp #5309
+    - plugin: fix openPMD source list #5381
+    - fix folder creation #5403
+    - fix broken cmd flag list #5486
+    - Fix position of foil in transition radiation plugin. #5553
+    - Make particle rendering in ISAAC plugin weight independent #5893
+- tools:
+    - Harden cut command in Snakefiles #5288
+- other:
+    - Adapted Snakemake param file to match LWFA example parameters #5247
+    - toml11/nlohmann-json: avoid symbol clashes with different versions in upstream dependencies #5367
+    - fix picmi laser centroid to laser init calculation #5422
+    - fix pypicongpu translation of ADK linear polarization #5432
+    - Add range checks for parameters in atomicPhysics/IPD #5423
+    - fix bug in PICMI ionization configuration for some elements #5424
+**Documentation:**
+- plugins:
+    - fix broken cmd flag list #5486
+**Features:**
+- other:
+    - openPMD plugin: Rename --openPMD.json, --openPMD.toml and --openPMD.jsonRestart #5624
+**Refactoring:**
+- tools:
+    - Update tbg to use more bash built ins #5427
+- other:
+    - Refactor laser implementation #5318
+**User Input Changes:**
+- Refactor laser implementation #5318
+- openPMD plugin: Rename --openPMD.json, --openPMD.toml and --openPMD.jsonRestart #5624
+
 0.8.0
 -----
 
