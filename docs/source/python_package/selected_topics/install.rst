@@ -4,12 +4,11 @@ Installing the Python Package
 .. sectionauthor:: Julian Lenz
 
 PIConGPU can be conveniently installed as a Python package which bundles the
-C++ core components, a Python interface and some convenience tooling.
-We list the most commonly used methods below, all of which currently fetch the
-code from our `GitHub source repository
-<https://github.com/ComputationalRadiationPhysics/picongpu>`__.
-We strongly recommend to replace the ``@dev`` with a specific version tag or
-commit hash in order to pin a version.
+C++ sources, a Python interface and some convenience tooling.
+We list the most commonly used methods below, all of which install the
+``picongpu`` package.
+We strongly recommend to pin a specific version (for example
+``picongpu==<version>``) in order to make your setup reproducible.
 
 The Python tooling is built to handle runtime dependencies smoothly.
 In some edge cases, you might need to install some dependencies manually as
@@ -23,10 +22,10 @@ Install into a `virtual environment
 (e.g. via `venv <https://docs.python.org/3/library/venv.html>`__,
 `uv <https://docs.astral.sh/uv/>`__, `mamba <https://mamba.readthedocs.io/>`__):
 
-.. literalinclude:: ../snippets/running_simulation/pip_install_from_git.sh
+.. literalinclude:: ../snippets/running_simulation/pip_install.sh
    :language: bash
-   :start-after: BEGIN-PIP-INSTALL-FROM-GIT
-   :end-before: END-PIP-INSTALL-FROM-GIT
+   :start-after: BEGIN-PIP-INSTALL
+   :end-before: END-PIP-INSTALL
 
 With ``uv``
 -----------

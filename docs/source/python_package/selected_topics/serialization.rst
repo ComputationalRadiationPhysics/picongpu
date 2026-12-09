@@ -75,7 +75,7 @@ Reproducibility
 
 To make a simulation reproducible, pin the PIConGPU version in the input
 file's PEP 723 metadata:
-replace ``@dev`` with a concrete ``@<commit hash>``.
+replace ``"picongpu"`` with a concrete version such as ``"picongpu==<version>"``.
 The recorded metadata then documents exactly which version produced a run.
 
 For workflow-level reproducibility, see also
