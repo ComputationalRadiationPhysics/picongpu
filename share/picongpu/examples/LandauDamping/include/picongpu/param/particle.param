@@ -81,10 +81,10 @@ namespace picongpu
 
                     float_64 const argument = 2.0 * PI * position_SI / SI::Wavelength_SI{}();
                     float_X const momentumAmplitude_SI = SI::ELECTRON_MASS_SI * densityProfiles::rel_amplitude
-                                                         * SI::EstimateFrequency_SI{}() * SI::Wavelength_SI{}()
-                                                         / (2.0 * PI);
+                                                         / (2.0 * PI) * SI::EstimateFrequency_SI{}()
+                                                         * SI::Wavelength_SI{}();
                     float_X const momentumAmplitude = precisionCast<float_X>(
-                        momentumAmplitude_SI * pmacc::math::sin(argument) / sim.unit.mass() / sim.unit.speed());
+                        momentumAmplitude_SI / sim.unit.mass() / sim.unit.speed() * pmacc::math::sin(argument));
 
                     // PIConGPU stores macro-particle momentum, so include the weighting.
                     particle[momentum_]

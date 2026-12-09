@@ -30,15 +30,15 @@ namespace picongpu
     namespace densityProfiles
     {
         /* Amplitude of the density wave relative to the base density */
-        constexpr float_64 rel_amplitude = 1.0e-2;
+        constexpr float_X rel_amplitude = 1.0e-2;
 
         /* definition of the functor that defines the density profile */
         struct DensityWaveFunctor
         {
             HDINLINE float_X operator()(floatD_64 const& position_SI, float3_64 const& cellSize_SI) const
             {
-                float_X const argument = 2.0 * PI / SI::Wavelength_SI{}() * position_SI.y();
-                return float_X(1.0 + rel_amplitude * pmacc::math::sin(argument));
+                float_X const argument = 2._X * PI * position_SI.y() / SI::Wavelength_SI{}();
+                return float_X(1._X + rel_amplitude * pmacc::math::sin(argument));
             }
         };
 

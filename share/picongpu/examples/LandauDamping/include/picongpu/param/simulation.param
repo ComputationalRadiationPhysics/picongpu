@@ -92,6 +92,8 @@ namespace picongpu
         // Target wave number in debye lengths
         constexpr float_X k_by_lambda_D = 0.3;
 
+        constexpr float_64 ELEMENTARY_CHARGE_SI = -ELECTRON_CHARGE_SI;
+
         struct PlasmaFrequency_SI
         {
             /* Use a struct as it needs to be calculated at runtime */
@@ -115,7 +117,7 @@ namespace picongpu
             static constexpr float_64 temperature = 0.1;
 
             // and in units of Joules:
-            static constexpr float_64 temperature_SI = temperature * 1000.0 * ELECTRON_CHARGE_SI;
+            static constexpr float_64 temperature_SI = temperature * 1000.0 * ELEMENTARY_CHARGE_SI;
         };
 
         /** Estimate Debye length */
@@ -142,8 +144,7 @@ namespace picongpu
         {
             HDINLINE float_X operator()() const
             {
-                return pmacc::math::sqrt(
-                    PlasmaFrequency_SI{}() * PlasmaFrequency_SI{}() * (1 + 3 * k_by_lambda_D * k_by_lambda_D));
+                return PlasmaFrequency_SI{}() * pmacc::math::sqrt(1 + 3 * k_by_lambda_D * k_by_lambda_D);
             }
         };
     } // namespace SI
