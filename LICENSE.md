@@ -1,17 +1,9 @@
 PIConGPU - Licenses
 ===============================================================================
 
-**Copyright 2009-2018** (in alphabetical order)
+**Copyright 2009-2026**
 
-Sergei Bastrakov, Florian Berninger, Heiko Burau, Michael Bussmann,
-Alexander Debus, Robert Dietrich, Carlchristian Eckert, Wen Fu, Marco Garten,
-Ilja Goethel, Alexander Grund, Sebastian Hahn, Anton Helm, Wolfgang Hoehnig,
-Axel Huebl, Jeffrey Kelling, Maximilian Knespel, Remi Lehe, Alexander Matthes,
-Richard Pausch, Sophie Rudat, Felix Schmitt, Conrad Schumann,
-Benjamin Schneider, Joseph Schuchart, Sebastian Starke, Klaus Steiniger,
-Rene Widera, Benjamin Worpitz
-
-See [active team](README.md#active-team).
+See [`.zenodo.json`](.zenodo.json) for the list of authors and contributors.
 
 PIConGPU is a program collection containing the main simulation, independent
 scripts and auxiliary libraries. If not stated otherwise explicitly, the
