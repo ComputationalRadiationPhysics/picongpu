@@ -9,9 +9,10 @@ Changelog
 PIConGPU 1.0.0 is the first stable release of the project. It consolidates the
 development since 0.8.0, most notably the PICMI-first Python input interface and the
 installable `picongpu` Python package, together with a large number of fixes and
-documentation updates. Changes are categorised like `docs/propose_changelog.py` does;
-pull requests from `chillenzer-agents` that lack the usual changelog labels are included
-as well.
+documentation updates. Changes are categorised like `docs/propose_changelog.py` does.
+Bug-labelled pull requests without the `affects latest release` marker are included when
+the defect they repair predates 0.8.0, as are the `chillenzer-agents` pull requests that
+lack the usual changelog labels.
 
 **Bug Fixes:**
 - PIC:
@@ -19,9 +20,17 @@ as well.
     - control simulation lifetime #5368
     - Fix classical temperature functor #5526
     - Refactor PML data layout #5634
+    - Fix static_cast-bug in TWTSTight laser #5274
+    - guard against rate cache equal to zero #5286
+    - fix infinite instant transition loop #5287
+    - fix IPD accounting in delta energy calculation #5344
+    - Bug fix: Vacuum cells were multiplied by cell size twice in Gaussian profile #5370
+    - Fix PML metadata in checkpoints #5705
 - PMacc:
     - Small pmacc fixes #5558
     - fix signal handling #5605
+    - Fix silent value initialization of vector components #5840
+    - Remove buffer view ctors #5882
 - plugins:
     - Fix bugs in and refactor toSlice.hpp #5309
     - plugin: fix openPMD source list #5381
@@ -29,8 +38,21 @@ as well.
     - fix broken cmd flag list #5486
     - Fix position of foil in transition radiation plugin. #5553
     - Make particle rendering in ISAAC plugin weight independent #5893
+    - Checkpoint-restart: Fix reading of RNG states #5323
+    - fix position offsets not being calculated correctly in Binning Plugin #5335
+    - Remove normalization from the Binning plugin #5342
+    - Binning plugin axis rework #5347
+    - Fix in cell position of binning #5363
+    - Fix unitSI of omega in openPMD output of transition radiation plugin #5522
+    - broadcast reduceCounter after restart in binning #5645
+    - Density loading: Explicitly open Iterations #5764
+    - Fix leaving particle binner not being called #5772
 - tools:
     - Harden cut command in Snakefiles #5288
+    - Fix typos in cfg files in LWFA example #5361
+    - Remove openib.conf from .tpl files #5369
+    - add missing exit codes pic-create #5440
+    - Fix checkpoint restarting with edited checkpoints #5681
 - other:
     - Adapted Snakemake param file to match LWFA example parameters #5247
     - toml11/nlohmann-json: avoid symbol clashes with different versions in upstream dependencies #5367
@@ -38,11 +60,20 @@ as well.
     - fix pypicongpu translation of ADK linear polarization #5432
     - Add range checks for parameters in atomicPhysics/IPD #5423
     - fix bug in PICMI ionization configuration for some elements #5424
+    - Moving window bugfix #5358
+    - Fix CFL condition assert messages #5365
+    - allow restart/remove outdated check in tpl w/o cuda_memtest #5444
+    - Fix test discovery #5473
+    - prevent virtual particle start position from underflow #5748
+    - Use PICMI-standard laser `duration` (1/e field width) in Gaussian lasers #5759
+    - Fix zero Debye length in collision screening diagnostics #5853
+    - fix constexpr variable usage in device code #5880
 **Documentation:**
 - plugins:
     - fix broken cmd flag list #5486
 - other:
     - [Docs] Make PICMI main entry point for new users #5876
+    - Removed unit.param reference in docs #5465
 **Features:**
 - other:
     - openPMD plugin: Rename --openPMD.json, --openPMD.toml and --openPMD.jsonRestart #5624
