@@ -53,7 +53,7 @@ static void testBesselRatios()
     /* mpmath, mp.dps=100: r[n] = besselj(n, mpc(qr,qi))/besseli(0,a).
      * Exact binary inputs isolate ratio accuracy from rounding
      * when computing the ratio's inputs from beam parameters and position.
-     * a, Re(q), Im(q), Re(R0), Im(R0), Re(R1), Im(R1). */
+     * a, Re(q), Im(q), Re(r[0]), Im(r[0]), Re(r[1]), Im(r[1]). */
     std::array<std::array<double, 7u>, 16u> const cases{
         {{49.9990234375,
           3.0,

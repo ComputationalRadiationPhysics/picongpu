@@ -1,4 +1,4 @@
-/* Copyright 2014-2026 Alexander Debus and LLM agent
+/* Copyright 2014-2026 Alexander Debus
  *
  * This file is part of PIConGPU.
  *
