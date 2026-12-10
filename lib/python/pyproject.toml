@@ -9,7 +9,7 @@ requires = [ "hatchling>=1.27" ]
 
 [project]
 name = "picongpu"
-version = "1.0.0"
+version = "1.0.1"
 description = "Python package for PIConGPU"
 readme = "README.md"
 license = "GPL-3.0-or-later"
