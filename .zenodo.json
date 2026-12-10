@@ -24,7 +24,9 @@
       "orcid": "0000-0002-8218-3116"
     },
     {
-      "name": "Ghoshal"
+      "affiliation": "HZDR, TU Dresden",
+      "name": "Ghoshal, Hardik",
+      "orcid": "0009-0005-6747-9559"
     },
     {
       "affiliation": "HZDR",
@@ -32,15 +34,17 @@
       "orcid": "0009-0004-8609-9511"
     },
     {
+      "affiliation": "1Sphere AI",
+      "name": "Kartik, Kushagra"
+    },
+    {
       "affiliation": "HZDR",
       "name": "Kelling, Jeffrey",
       "orcid": "0000-0003-1761-2591"
     },
     {
-      "name": "Kn0pf42"
-    },
-    {
-      "name": "Kushagra1480"
+      "affiliation": "HZDR",
+      "name": "Lehnhardt, Ben"
     },
     {
       "name": "Lenz, Julian",
@@ -48,6 +52,7 @@
       "orcid": "0000-0001-5250-0005"
     },
     {
+      "affiliation": "HZDR",
       "name": "Marquardt, Edgar"
     },
     {
@@ -64,7 +69,9 @@
       "name": "NopeCharon"
     },
     {
-      "name": "Optołowicz, Filip"
+      "affiliation": "University of Wrocław, HZDR",
+      "name": "Optołowicz, Filip",
+      "orcid": "0009-0001-8723-4365"
     },
     {
       "name": "Ordyna, Paweł",
@@ -86,12 +93,10 @@
       "orcid": "0000-0003-2639-9892"
     },
     {
-      "name": "s5960712"
-    },
-    {
       "name": "Singh, Rohit"
     },
     {
+      "affiliation": "PES University",
       "name": "Srivastava, Vaibhav"
     },
     {
