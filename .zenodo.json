@@ -1,6 +1,40 @@
 {
   "creators": [
     {
+      "name": "Lenz, Julian",
+      "affiliation": "CASUS, HZDR",
+      "orcid": "0000-0001-5250-0005"
+    },
+    {
+      "affiliation": "HZDR",
+      "name": "Kelling, Jeffrey",
+      "orcid": "0000-0003-1761-2591"
+    },
+    {
+      "affiliation": "CASUS, HZDR",
+      "name": "Narwal, Tapish",
+      "orcid": "0000-0002-5726-2330"
+    },
+    {
+      "name": "Ordyna, Paweł",
+      "affiliation": "HZDR, TU Dresden"
+    },
+    {
+      "affiliation": "HZDR",
+      "name": "Pausch, Richard",
+      "orcid": "0000-0001-7990-9564"
+    },
+    {
+      "affiliation": "CASUS, HZDR",
+      "name": "Steiniger, Klaus",
+      "orcid": "0000-0001-8965-1149"
+    },
+    {
+      "affiliation": "HZDR",
+      "name": "Widera, René",
+      "orcid": "0000-0003-1642-0459"
+    },
+    {
       "affiliation": "CASUS, HZDR",
       "name": "Afshari, Masoud",
       "orcid": "0000-0003-4486-9683"
@@ -40,17 +74,7 @@
     },
     {
       "affiliation": "HZDR",
-      "name": "Kelling, Jeffrey",
-      "orcid": "0000-0003-1761-2591"
-    },
-    {
-      "affiliation": "HZDR",
       "name": "Lehnhardt, Ben"
-    },
-    {
-      "name": "Lenz, Julian",
-      "affiliation": "CASUS, HZDR",
-      "orcid": "0000-0001-5250-0005"
     },
     {
       "affiliation": "HZDR",
@@ -62,23 +86,9 @@
       "orcid": "0009-0005-6873-8292"
     },
     {
-      "affiliation": "CASUS, HZDR",
-      "name": "Narwal, Tapish",
-      "orcid": "0000-0002-5726-2330"
-    },
-    {
       "affiliation": "University of Wrocław, HZDR",
       "name": "Optołowicz, Filip",
       "orcid": "0009-0001-8723-4365"
-    },
-    {
-      "name": "Ordyna, Paweł",
-      "affiliation": "HZDR, TU Dresden"
-    },
-    {
-      "affiliation": "HZDR",
-      "name": "Pausch, Richard",
-      "orcid": "0000-0001-7990-9564"
     },
     {
       "name": "Poeschel, Franz",
@@ -95,18 +105,8 @@
       "name": "Srivastava, Vaibhav"
     },
     {
-      "affiliation": "CASUS, HZDR",
-      "name": "Steiniger, Klaus",
-      "orcid": "0000-0001-8965-1149"
-    },
-    {
       "affiliation": "HZDR, TU Dresden",
       "name": "Tiebel, Jessica"
-    },
-    {
-      "affiliation": "HZDR",
-      "name": "Widera, René",
-      "orcid": "0000-0003-1642-0459"
     },
     {
       "affiliation": "HZDR, TU Dresden",
