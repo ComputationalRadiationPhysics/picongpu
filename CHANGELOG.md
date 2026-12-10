@@ -76,17 +76,20 @@ Notably:
   - Use PICMI-standard laser `duration` (1/e field width) in Gaussian lasers #5759
   - Fix zero Debye length in collision screening diagnostics #5853
   - fix constexpr variable usage in device code #5880
+
 **Features:**
 - other:
   - openPMD plugin: Rename --openPMD.json, --openPMD.toml and --openPMD.jsonRestart #5624
   - `pic-deps`: CLI entry point for autoinstallation of dependencies #5823
   - bash preset dependency auto-install #5865
   - picmi: normalize the public export surface and documentation #5875
+
 **Refactoring:**
 - tools:
   - Update tbg to use more bash built ins #5427
 - other:
   - Refactor laser implementation #5318
+
 **User Input Changes:**
 - Refactor laser implementation #5318
 - openPMD plugin: Rename --openPMD.json, --openPMD.toml and --openPMD.jsonRestart #5624
