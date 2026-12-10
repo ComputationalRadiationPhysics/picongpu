@@ -4,21 +4,17 @@ Changelog
 1.0.0
 -----
 
-**Date:** 2026-12-09
+**Date:** 2026-12-10
 
-This release establishes the PICMI Python frontend
-as the main entry point for new users
-and adds exposure of a vast number of features via PICMI.
-It also comes with a general overhaul of the documentation as well as
-additional convenience tooling like automatic installation of dependencies.
+This release establishes the PICMI Python frontend as the main entry point for new users and adds exposure of a vast number of features via PICMI.
+It also comes with a general overhaul of the documentation as well as additional convenience tooling like automatic installation of dependencies.
 This is the first version that will be published on PyPI.
 
-Feature-wise the Binning plugin has seen significant improvements
-and the TWTS laser is now fully functional.
-Many smaller features as well as a large number of refactorings and bug fixes
-have found their way into this release as well.
+Feature-wise the Binning plugin has seen significant improvements and the TWTS laser is now fully functional.
+Many smaller features as well as a large number of refactorings and bug fixes have found their way into this release as well.
 
-Dependencies have been updated. Notably:
+Dependencies have been updated.
+Notably:
 
 - alpaka: 2.2.0+
 - mallocMC: v3.0.0+
