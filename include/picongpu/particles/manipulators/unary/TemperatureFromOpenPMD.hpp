@@ -116,16 +116,16 @@ namespace picongpu::particles::manipulators::unary
              */
             HINLINE TemperatureFromOpenPMD(uint32_t const currentStep)
                 : m_temperatureKeV(
-                    particles::functor::misc::FromOpenPMDMesh::selectFilename(
-                        T_ParamClass::filename,
-                        densityProfiles::RuntimeDensityFile<T_SpeciesType>::get(),
-                        speciesName() + "_runtimeDensityFile"),
-                    T_ParamClass::datasetName,
-                    T_ParamClass::iteration,
-                    T_ParamClass::offset,
-                    T_ParamClass::defaultTemperature,
-                    description(),
-                    [](::openPMD::Mesh& mesh) { return unary::detail::temperatureMeshToKeV(mesh, description()); })
+                      particles::functor::misc::FromOpenPMDMesh::selectFilename(
+                          T_ParamClass::filename,
+                          densityProfiles::RuntimeDensityFile<T_SpeciesType>::get(),
+                          speciesName() + "_runtimeDensityFile"),
+                      T_ParamClass::datasetName,
+                      T_ParamClass::iteration,
+                      T_ParamClass::offset,
+                      T_ParamClass::defaultTemperature,
+                      description(),
+                      [](::openPMD::Mesh& mesh) { return unary::detail::temperatureMeshToKeV(mesh, description()); })
             {
             }
 

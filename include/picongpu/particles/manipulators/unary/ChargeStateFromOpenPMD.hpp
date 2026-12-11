@@ -82,16 +82,16 @@ namespace picongpu::particles::manipulators::unary
              */
             HINLINE ChargeStateFromOpenPMD(uint32_t const currentStep)
                 : m_meanChargeState(
-                    particles::functor::misc::FromOpenPMDMesh::selectFilename(
-                        T_ParamClass::filename,
-                        densityProfiles::RuntimeDensityFile<T_SpeciesType>::get(),
-                        speciesName() + "_runtimeDensityFile"),
-                    T_ParamClass::datasetName,
-                    T_ParamClass::iteration,
-                    T_ParamClass::offset,
-                    T_ParamClass::defaultChargeState,
-                    description(),
-                    [](::openPMD::Mesh& mesh) { return unary::detail::chargeStateMeshFactor(mesh, description()); })
+                      particles::functor::misc::FromOpenPMDMesh::selectFilename(
+                          T_ParamClass::filename,
+                          densityProfiles::RuntimeDensityFile<T_SpeciesType>::get(),
+                          speciesName() + "_runtimeDensityFile"),
+                      T_ParamClass::datasetName,
+                      T_ParamClass::iteration,
+                      T_ParamClass::offset,
+                      T_ParamClass::defaultChargeState,
+                      description(),
+                      [](::openPMD::Mesh& mesh) { return unary::detail::chargeStateMeshFactor(mesh, description()); })
             {
             }
 
