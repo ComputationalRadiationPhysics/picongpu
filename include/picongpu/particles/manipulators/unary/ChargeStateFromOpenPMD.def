@@ -1,0 +1,119 @@
+/* Copyright 2026 Arthur Hirsch-Passicos
+ *
+ * This file is part of PIConGPU.
+ *
+ * PIConGPU is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * PIConGPU is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with PIConGPU.
+ * If not, see <http://www.gnu.org/licenses/>.
+ */
+
+//! @file defines the functor setting the charge state of macro-ions from an openPMD file
+
+#if (ENABLE_OPENPMD == 1)
+
+#    pragma once
+
+#    include "picongpu/defines.hpp"
+#    include "picongpu/particles/manipulators/unary/FreeTotalCellOffsetRng.def"
+
+#    include <pmacc/random/distributions/Uniform.hpp>
+
+#    include <cstdint>
+
+namespace picongpu::particles::manipulators::unary
+{
+    namespace acc
+    {
+        /** Device-side functor setting the charge state of a macro-ion from the mean charge state of its cell
+         *
+         * @tparam T_ParamClass configuration parameter, follows requirements of param::ChargeStateFromOpenPMDCfg
+         * @tparam T_SpeciesType ion species the manipulator is applied to
+         */
+        template<typename T_ParamClass, typename T_SpeciesType>
+        struct ChargeStateFromOpenPMD;
+    } // namespace acc
+
+    namespace param
+    {
+        //! Configuration struct for the unary manipulator ChargeStateFromOpenPMD
+        struct ChargeStateFromOpenPMDCfg
+        {
+            /** Path to the openPMD input file
+             *
+             * Set it to "" to take the file given at runtime with the command line option
+             * --<species>_runtimeDensityFile of the species the manipulator is applied to, the same file as the
+             * density of that species (densityProfiles::FromOpenPMDImpl).
+             * The usual openPMD API naming scheme for file-based iteration encoding is supported.
+             * Relative paths are relative to the directory PIConGPU is started in: with tbg and the standard .tpl
+             * files, the simOutput directory.
+             */
+            static constexpr char const* filename = "";
+
+            //! Name of the mesh in the file, a plain name such as "Zbar", not a path inside the file
+            static constexpr char const* datasetName = "chargeState";
+
+            //! Iteration in the file (not related to the simulation time step)
+            static constexpr uint32_t iteration = 0;
+
+            /** Offset in cells: each value in the file is the mean charge state of the cell (file index + offset)
+             *
+             * In (x, y, z) coordinates, may be negative.
+             */
+            static constexpr DataSpace<simDim> offset = DataSpace<DIM3>(0, 0, 0).shrink<simDim>();
+
+            //! Mean charge state of the cells not covered by the file
+            static constexpr float_X defaultChargeState = 0.0_X;
+        };
+    } // namespace param
+
+    /** Set the charge state of macro-ions from the mean charge state of their cell, read from an openPMD file
+     *
+     * The file gives a mean charge state Zbar per cell, which need not be an integer. Each macro-ion gets one of
+     * the two neighbouring integers, floor(Zbar) or floor(Zbar) + 1, at random: the upper one with probability
+     * Zbar - floor(Zbar). The mean charge state of the macro-ions of a cell is then Zbar, up to sampling noise.
+     * Zbar is limited to [0, number of protons] first.
+     * The charge state is stored as boundElectrons = number of protons - charge state, as in unary::ChargeState.
+     *
+     * The mesh is the one described by T_ParamClass: scalar, float or double, simDim dimensions, C data order.
+     * One value in the file is the value of one cell, with the cell index shifted by the offset; the grid spacing
+     * of the file is not used, so the file has to be written on the cell grid of the simulation.
+     * The axisLabels attribute of the mesh gives the order of the axes.
+     * The mesh must be dimensionless (unitDimension not set or all zero); the values are multiplied by unitSI.
+     * Cells not covered by the file get T_ParamClass::defaultChargeState.
+     *
+     * Independent of the other initialization steps: it can be combined with any density profile and any
+     * temperature. To create the free electrons, derive them afterwards, e.g. with
+     * ManipulateDerive<manipulators::binary::UnboundElectronsTimesWeighting, Ions, Electrons>.
+     *
+     * @note The species needs the boundElectrons attribute and the atomicNumbers flag.
+     * @note Uses FieldTmp slot 0 while the manipulator runs: memory.param needs fieldTmpNumSlots >= 1.
+     * @note Requires PIConGPU to be built with openPMD.
+     *
+     * @tparam T_ParamClass configuration parameter, follows requirements of param::ChargeStateFromOpenPMDCfg
+     */
+    template<typename T_ParamClass = param::ChargeStateFromOpenPMDCfg>
+    struct ChargeStateFromOpenPMD
+    {
+        //! Resolve the manipulator for the species it is applied to
+        template<typename T_SpeciesType>
+        struct apply
+        {
+            using type = FreeTotalCellOffsetRng<
+                acc::ChargeStateFromOpenPMD<T_ParamClass, T_SpeciesType>,
+                pmacc::random::distributions::Uniform<float_X>>;
+        };
+    };
+
+} // namespace picongpu::particles::manipulators::unary
+
+#endif
