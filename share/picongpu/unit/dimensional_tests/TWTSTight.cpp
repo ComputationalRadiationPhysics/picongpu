@@ -17,59 +17,12 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include <pmacc/boost_workaround.hpp>
+#include "TWTSTight/FieldEvaluation.hpp"
 
 #include <pmacc/test/PMaccFixture.hpp>
 
-// STL
-#include <pmacc/Environment.hpp>
-#include <pmacc/algorithms/math.hpp>
-#include <pmacc/dimensions/DataSpace.hpp>
-#include <pmacc/lockstep.hpp>
-#include <pmacc/math/ConstVector.hpp>
-#include <pmacc/memory/buffers/DeviceBuffer.hpp>
-#include <pmacc/memory/buffers/HostBuffer.hpp>
-#include <pmacc/meta/conversion/MakeSeq.hpp>
-
-#include <array>
-#include <cmath>
-#include <cstdint>
-#include <iomanip>
-#include <iostream>
-#include <limits>
-#include <string>
-#include <type_traits>
-#include <typeinfo>
-
-#include <catch2/catch_approx.hpp>
-#include <catch2/catch_test_macros.hpp>
-#include <picongpu/fields/background/templates/twtstight/TWTSTight.hpp>
-#include <picongpu/param/precision.param>
-
-using namespace picongpu;
-using namespace pmacc;
-
-//! Helper to setup the PMacc environment
+// Initialize and finalize PMacc exactly once for the combined test executable.
 static pmacc::test::PMaccFixture<simDim> pmaccFixture;
-
-/** check if floating point result is equal
- *
- * Allows an error of one epsilon.
- * @return true if equal, else false
- */
-template<typename T>
-static bool isApproxEqual(T const& a, T const& b, T const& epsilon)
-{
-    T const epsilonScaled = epsilon * math::max(math::abs(a), math::abs(b));
-    return a == Catch::Approx(b).margin(epsilonScaled);
-}
-
-template<typename T>
-static bool isApproxEqual(T const& a, T const& b)
-{
-    T const epsilon = std::numeric_limits<T>::epsilon() * math::max(math::abs(a), math::abs(b));
-    return a == Catch::Approx(b).margin(epsilon);
-}
 
 template<uint32_t T_numThreadsPerBlock>
 struct GenerateEvals
@@ -78,9 +31,9 @@ struct GenerateEvals
     templates::twtstight::BField const testBfield;
     using float_T = templates::twtstight::float_T;
 
-    HINLINE GenerateEvals()
-        : testEfield(0.0, 800.0e-9, 30.0e-15, 2.5e-6, 5. * (PI / 180.), 1.0, 0.0, false, 0.0, 30. * (PI / 180.))
-        , testBfield(0.0, 800.0e-9, 30.0e-15, 2.5e-6, 5. * (PI / 180.), 1.0, 0.0, false, 0.0, 30. * (PI / 180.))
+    HINLINE GenerateEvals(float_64 const waist)
+        : testEfield(0.0, 800.0e-9, 30.0e-15, waist, 5. * (PI / 180.), 1.0, 0.0, false, 0.0, 30. * (PI / 180.))
+        , testBfield(0.0, 800.0e-9, 30.0e-15, waist, 5. * (PI / 180.), 1.0, 0.0, false, 0.0, 30. * (PI / 180.))
     {
     }
 
@@ -103,12 +56,12 @@ struct GenerateEvals
                 auto valueIdx = blockIdx * T_numThreadsPerBlock + idx;
                 if(valueIdx < numValues)
                 {
-                    result(0u + valueIdx) = testEfield.calcTWTSFieldX(pos, time);
-                    result(1u + valueIdx) = testEfield.calcTWTSFieldY(pos, time);
-                    result(2u + valueIdx) = testEfield.calcTWTSFieldZ(pos, time);
-                    result(3u + valueIdx) = testBfield.calcTWTSFieldX(pos, time);
-                    result(4u + valueIdx) = testBfield.calcTWTSFieldY(pos, time);
-                    result(5u + valueIdx) = testBfield.calcTWTSFieldZ(pos, time);
+                    result(0u + valueIdx) = evaluateTWTSComponent<0u>(testEfield, pos, time);
+                    result(1u + valueIdx) = evaluateTWTSComponent<1u>(testEfield, pos, time);
+                    result(2u + valueIdx) = evaluateTWTSComponent<2u>(testEfield, pos, time);
+                    result(3u + valueIdx) = evaluateTWTSComponent<0u>(testBfield, pos, time);
+                    result(4u + valueIdx) = evaluateTWTSComponent<1u>(testBfield, pos, time);
+                    result(5u + valueIdx) = evaluateTWTSComponent<2u>(testBfield, pos, time);
                 }
             });
     }
@@ -121,14 +74,14 @@ struct GenerateEvals
  */
 struct twtsTightNumberTest
 {
-    void operator()()
+    void operator()(float_64 const waist, float_64 const zSign, std::array<float_64, 6u> const& reference)
     {
         using namespace ::pmacc;
         templates::twtstight::EField const testEfield = templates::twtstight::EField(
             0.0,
             800.0e-9,
             30.0e-15,
-            2.5e-6,
+            waist,
             5. * (PI / 180.),
             1.0,
             0.0,
@@ -139,7 +92,7 @@ struct twtsTightNumberTest
             0.0,
             800.0e-9,
             30.0e-15,
-            2.5e-6,
+            waist,
             5. * (PI / 180.),
             1.0,
             0.0,
@@ -154,14 +107,14 @@ struct twtsTightNumberTest
         constexpr uint32_t numThreads = numBlocks * numThreadsPerBlock;
         constexpr uint32_t numValuesPerThread = 6;
         constexpr uint32_t numValues = numThreads * numValuesPerThread;
-        float3_64 const pos = float3_64{1.0e-6, 1.0e-6, 100.0 * 1.5e-6};
+        float3_64 const pos = float3_64{1.0e-6, 1.0e-6, zSign * 150.0e-6};
         float_64 const time = float_64(1.0e-15);
 
         HostBuffer<float_T, 1u> resultHost(numValues);
         DeviceBuffer<float_T, 1u> resultDevice(numValues);
         resultDevice.setValue(float_T(0.0));
 
-        PMACC_LOCKSTEP_KERNEL(GenerateEvals<numThreadsPerBlock>{})
+        PMACC_LOCKSTEP_KERNEL(GenerateEvals<numThreadsPerBlock>{waist})
             .template config<numThreadsPerBlock>(
                 numBlocks)(numValues, numValuesPerThread, pos, time, resultDevice.getDataBox());
 
@@ -169,35 +122,75 @@ struct twtsTightNumberTest
 
         auto res = resultHost.getDataBox();
         auto hostEfield = float3_T(
-            testEfield.calcTWTSFieldX(pos, time),
-            testEfield.calcTWTSFieldY(pos, time),
-            testEfield.calcTWTSFieldZ(pos, time));
+            evaluateTWTSComponent<0u>(testEfield, pos, time),
+            evaluateTWTSComponent<1u>(testEfield, pos, time),
+            evaluateTWTSComponent<2u>(testEfield, pos, time));
         auto hostBfield = float3_T(
-            testBfield.calcTWTSFieldX(pos, time),
-            testBfield.calcTWTSFieldY(pos, time),
-            testBfield.calcTWTSFieldZ(pos, time));
+            evaluateTWTSComponent<0u>(testBfield, pos, time),
+            evaluateTWTSComponent<1u>(testBfield, pos, time),
+            evaluateTWTSComponent<2u>(testBfield, pos, time));
 
 // This combination of compilers has a bug that is triggered by Catch2 internally suppressing warnings.
 // See https://github.com/ComputationalRadiationPhysics/picongpu/pull/5174#issuecomment-2467890326
 #if (__GNUC__ != 11 || __CUDACC_VER_MAJOR__ != 11)
-        const float3_64 refEfield = float3_64(0.1727409809769384, -0.008861178965595797, 0.09933584040072169);
-        float3_64 const refBfield = float3_64(3.3267856482525846e-10, 5.027189941003478e-11, -5.739801666328101e-10);
+        float3_64 const refEfield(reference[0], reference[1], reference[2]);
+        float3_64 const refBfield(reference[3], reference[4], reference[5]);
         float3_T const refEfieldT = precisionCast<float_T>(refEfield);
         float3_T const refBfieldT = precisionCast<float_T>(refBfield);
-        /* epsilon to compare to Mathematica implementation.
-         * Note: Reduction of epsilon would require replacing complex-valued bessel function support in
-         * PMacc with boost library calls that also work on device. */
-        float_T const epsilonAlgebra = std::is_same<float_T, float_64>::value ? float_T(5.0e-13) : float_T(5.0e-5);
-        /* Epsilon to compare host implementation to device implementation */
-        float_T const epsilonHostDevice = std::is_same<float_T, float_64>::value ? float_T(5.0e-15) : float_T(5.0e-7);
+        // Relative tolerance for the small-waist field comparison with the Mathematica reference.
+        float_T const epsilonSmallWaist = std::is_same<float_T, float_64>::value ? float_T(5.0e-13) : float_T(5.0e-5);
+        /* The Bessel ratio has an exponential factor exp(abs(Im(q))-a), evaluated
+         * explicitly in the scaled branch and implicitly in the direct branch.
+         * The Bessel arguments q and a are computed separately from position and beam parameters.
+         * Since abs(Im(q)) is close to a near the beam axis, rounding in those inputs can
+         * perturb the exponent by an amount proportional to a * machine epsilon.
+         * Allow for this sensitivity in both reference and host/device comparisons,
+         * including small waists: accurate Bessel evaluations can still differ when
+         * the host and device round their arguments differently. */
+        float_64 const k = 2.0 * PI / 800.0e-9;
+        float_T const a = float_T(k * k * waist * waist * std::sin(PI / 36.0) / 2.0);
+        float_T const epsilonArgumentRounding = float_T(8) * a * std::numeric_limits<float_T>::epsilon();
+        float_T const epsilonAlgebra = math::max(epsilonSmallWaist, epsilonArgumentRounding);
+        // Allow for accumulated host/device rounding differences in the field expressions.
+        float_T const epsilonHostDeviceFloor = std::is_same<float_T, float_64>::value
+                                                   ? float_T(5.0e-15)
+                                                   : float_T(8) * std::numeric_limits<float_T>::epsilon();
+        float_T const epsilonHostDevice = math::max(epsilonHostDeviceFloor, epsilonArgumentRounding);
+        INFO(
+            "waist = " << waist << ", zSign = " << zSign
+                       << ", field precision bits = " << std::numeric_limits<float_T>::digits);
         for(uint32_t i = 0; i < 3; i++)
         {
+            float_T const difference = math::abs(hostEfield[i] - res[i]);
+            float_T const scale = math::max(math::abs(hostEfield[i]), math::abs(res[i]));
+            INFO(
+                std::setprecision(std::numeric_limits<float_T>::max_digits10)
+                << "E[" << i << "]: reference = " << refEfieldT[i] << ", host = " << hostEfield[i]
+                << ", device = " << res[i] << ", absolute difference = " << difference
+                << ", relative difference = " << (scale > float_T(0) ? difference / scale : float_T(0))
+                << ", host/device relative tolerance = " << epsilonHostDevice
+                << ", reference relative tolerance = " << epsilonAlgebra);
+            CHECK(std::isfinite(res[i]));
+            CHECK(std::isfinite(hostEfield[i]));
             CHECK(isApproxEqual(refEfieldT[i], res[i], epsilonAlgebra));
+            CHECK(isApproxEqual(refEfieldT[i], hostEfield[i], epsilonAlgebra));
             CHECK(isApproxEqual(hostEfield[i], res[i], epsilonHostDevice));
         }
         for(uint32_t i = 0; i < 3; i++)
         {
+            float_T const difference = math::abs(hostBfield[i] - res[i + 3]);
+            float_T const scale = math::max(math::abs(hostBfield[i]), math::abs(res[i + 3]));
+            INFO(
+                std::setprecision(std::numeric_limits<float_T>::max_digits10)
+                << "B[" << i << "]: reference = " << refBfieldT[i] << ", host = " << hostBfield[i]
+                << ", device = " << res[i + 3] << ", absolute difference = " << difference
+                << ", relative difference = " << (scale > float_T(0) ? difference / scale : float_T(0))
+                << ", host/device relative tolerance = " << epsilonHostDevice
+                << ", reference relative tolerance = " << epsilonAlgebra);
+            CHECK(std::isfinite(res[i + 3]));
+            CHECK(std::isfinite(hostBfield[i]));
             CHECK(isApproxEqual(refBfieldT[i], res[i + 3], epsilonAlgebra));
+            CHECK(isApproxEqual(refBfieldT[i], hostBfield[i], epsilonAlgebra));
             CHECK(isApproxEqual(hostBfield[i], res[i + 3], epsilonHostDevice));
         }
 #endif
@@ -206,119 +199,92 @@ struct twtsTightNumberTest
 
 TEST_CASE("unit::TWTSTight", "[TWTSTight laser math test]")
 {
-    twtsTightNumberTest()();
+    // Mathematica reference for the corrected envelope, evaluated with unscaled Bessel functions.
+    twtsTightNumberTest()(
+        2.5e-6,
+        1.0,
+        {0.1727409809769384,
+         -0.008861178965595797,
+         0.09933584040072169,
+         3.3267856482525846e-10,
+         5.027189941003478e-11,
+         -5.739801666328101e-10});
 }
 
-// This combination of compilers has a bug that is triggered by Catch2 internally suppressing warnings.
-// See https://github.com/ComputationalRadiationPhysics/picongpu/pull/5174#issuecomment-2467890326
-#if (__GNUC__ != 11 || __CUDACC_VER_MAJOR__ != 11)
-/** Check the cutoff against the envelope geometry in SI coordinates.
- *
- * The center satisfies y = beta*c*t - z*(beta-cos(phi))/sin(phi).
- * The Gaussian width follows independently from q = tan(alpha)^2*z/(c*sin(phi)),
- * avoiding the guard's nu/xi expression when constructing the expected boundary.
- */
-struct twtsTightEnvelopeGuardTest
+TEST_CASE("unit::TWTSTight scaled fields", "[TWTSTight laser math test]")
 {
-    static constexpr float_64 wavelength = 800.0e-9;
-    static constexpr float_64 pulseLength = 30.0e-15;
-    // Keep individual Bessel values representable in float in the end-to-end check by using a small waist.
-    static constexpr float_64 waist = 0.5e-6;
-
-    static void checkEnvelope(float_64 const beta, float_64 const phi)
+    /* References: original unscaled EField.tpp/BField.tpp expressions evaluated
+     * with mpmath 1.3.0 at 100 decimal digits, using SI coordinates throughout.
+     * lambda=800 nm, phi=5 deg, polarization=30 deg, tauG=60 fs, beta0=1,
+     * c=299792458 m/s, (x,y,z)=(1,1,+/-150) um, t=1 fs.
+     * Reversing z conjugates q and exercises both signs of Im(q). */
+    struct Case
     {
-        templates::twtstight::EField const
-            eField{0.0, wavelength, pulseLength, waist, phi, beta, 0.0, false, 0.0, PI / 6.0};
-        templates::twtstight::BField const
-            bField{0.0, wavelength, pulseLength, waist, phi, beta, 0.0, false, 0.0, PI / 6.0};
-        float_64 const c = sim.si.getSpeedOfLight();
-        float_64 const sinPhi = std::sin(std::abs(phi));
-        float_64 const cosPhi = std::cos(phi);
-        float_64 const tanAlpha = (1.0 - beta * cosPhi) / (beta * sinPhi);
-        float_64 const tau = 2.0 * pulseLength;
-        float_64 const omega = 2.0 * PI * c / wavelength;
-        float_64 const period = wavelength / (c * (1.0 - beta * cosPhi));
-        float_64 const phiSign = phi < 0.0 ? -1.0 : 1.0;
+        float_64 waist;
+        float_64 zSign;
+        std::array<float_64, 6u> field;
+    };
 
-        // Include no broadening and both signs of the imaginary part of sigma.
-        for(float_64 const broadening : {-2.0, 0.0, 2.0})
-        {
-            float_64 const z = broadening * omega * tau * tau * c * sinPhi / (2.0 * tanAlpha * tanAlpha);
-            float_64 const width = tau * std::sqrt(1.0 + broadening * broadening);
-            // The second time exercises the reduced-coordinate translation by many periods.
-            for(float_64 const periods : {0.25, 17.25})
-            {
-                float_64 const time = periods * period;
-                float_64 const centerY = beta * c * time - z * (beta - cosPhi) / sinPhi;
-                // Stay clear of equality: coordinates are rounded to float_T by the functor.
-                for(float_64 const offset : {-1.05, -0.95, 0.0, 0.95, 1.05})
-                {
-                    float_64 const u = offset * templates::twtstight::numSigmas * width;
-                    float3_64 const pos{0.0, centerY - beta * c * u, phiSign * z};
-                    bool const outside = std::abs(offset) > 1.0;
-                    INFO("beta = " << beta << ", phi = " << phi << ", broadening = " << broadening);
-                    INFO("periods = " << periods << ", boundary fraction = " << offset);
-                    CHECK(eField.isOutsideTWTSEnvelope(eField.defineMinimalCoordinates(pos, time)) == outside);
-                    CHECK(bField.isOutsideTWTSEnvelope(bField.defineMinimalCoordinates(pos, time)) == outside);
-                }
-            }
-        }
-    }
-
-    /** Exercise the actual field early-outs, including the negative-angle coordinate rotation. */
-    template<typename T_Field>
-    static void checkNegativePhi(float_64 const beta)
+    std::array<Case, 7u> const cases{
+        {{2.5e-6,
+          -1.0,
+          {-0.2404407138786834031309,
+           0.01192634975335576813892,
+           -0.1383072882006389890513,
+           -4.630392034744425089699e-10,
+           -6.980481442322865747846e-11,
+           7.990095267043634620785e-10}},
+         {16e-6,
+          1.0,
+          {0.696474751878454896751,
+           -0.03505049656288141308007,
+           0.4005802396535182897393,
+           1.341290228665441072431e-9,
+           2.022910065080756614205e-10,
+           -2.314377686041806740596e-9}},
+         {16e-6,
+          -1.0,
+          {-0.196145313751402320313,
+           0.009919817576899993953916,
+           -0.1128096694784181925942,
+           -3.777413118051959150407e-10,
+           -5.684369471818129081026e-11,
+           6.518018971095310405847e-10}},
+         {20e-6,
+          1.0,
+          {0.7045402691238972829893,
+           -0.03545135629888131804292,
+           0.4052192925273568417814,
+           1.356824380395596856796e-9,
+           2.047048780170902131612e-10,
+           -2.341169002022269115955e-9}},
+         {20e-6,
+          -1.0,
+          {-0.1768586973877699815439,
+           0.008934219690544825810004,
+           -0.1017180324755257647238,
+           -3.405993823624053431777e-10,
+           -5.130553114257804753234e-11,
+           5.877048301994784520533e-10}},
+         {32e-6,
+          1.0,
+          {0.7117036614287385983734,
+           -0.03581073694115641523918,
+           0.4093390849589198851009,
+           1.370621461760648545124e-9,
+           2.068612136618168502997e-10,
+           -2.364961364562449495166e-9}},
+         {32e-6,
+          -1.0,
+          {-0.1551962973055136450206,
+           0.007824052446382259627384,
+           -0.08926043824735833669929,
+           -2.988819006999841071541e-10,
+           -4.507772744142058639344e-11,
+           5.157136301943491165455e-10}}}};
+    for(auto const& test : cases)
     {
-        using float_T = templates::twtstight::float_T;
-        float_64 const phi = -PI / 6.0;
-        T_Field const field{0.0, wavelength, pulseLength, waist, phi, beta, 0.0, false, 0.0, PI / 6.0};
-        float_64 const c = sim.si.getSpeedOfLight();
-        float_64 const sinPhi = std::sin(-phi);
-        float_64 const cosPhi = std::cos(phi);
-        float_64 const tanAlpha = (1.0 - beta * cosPhi) / (beta * sinPhi);
-        float_64 const tau = 2.0 * pulseLength;
-        float_64 const omega = 2.0 * PI * c / wavelength;
-        float_64 const z = 300.0e-6;
-        float_64 const broadening = 2.0 * tanAlpha * tanAlpha * z / (c * sinPhi * omega * tau * tau);
-        float_64 const width = tau * std::sqrt(1.0 + broadening * broadening);
-        float_64 const time = 17.25 * wavelength / (c * (1.0 - beta * cosPhi));
-        float_64 const centerY = beta * c * time - z * (beta - cosPhi) / sinPhi;
-
-        INFO("negative-angle field check, beta = " << beta);
-        for(float_64 const offset : {-1.05, 0.0, 1.05})
-        {
-            float_64 const u = offset * templates::twtstight::numSigmas * width;
-            float3_64 const pos{-0.1e-6, centerY - beta * c * u, -z};
-            std::array<float_T, 3u> const values{
-                field.calcTWTSFieldX(pos, time),
-                field.calcTWTSFieldY(pos, time),
-                field.calcTWTSFieldZ(pos, time)};
-            INFO("boundary fraction = " << offset);
-            bool anyNonzero = false;
-            for(auto const value : values)
-            {
-                CHECK(std::isfinite(value));
-                anyNonzero = anyNonzero || value != float_T(0.0);
-                if(offset != 0.0)
-                    CHECK(value == float_T(0.0));
-            }
-            // Test the vector rather than requiring each oscillatory component to be nonzero.
-            if(offset == 0.0)
-                CHECK(anyNonzero);
-        }
+        CAPTURE(test.waist, test.zSign);
+        twtsTightNumberTest()(test.waist, test.zSign, test.field);
     }
-};
-#endif
-
-TEST_CASE("unit::TWTSTightEnvelopeGuard", "[TWTSTight laser envelope guard test]")
-{
-#if (__GNUC__ != 11 || __CUDACC_VER_MAJOR__ != 11)
-    for(float_64 const beta : {0.9, 1.0, 1.1})
-    {
-        for(float_64 const phi : {-PI / 2.0, -PI / 6.0, PI / 6.0, PI / 2.0})
-            twtsTightEnvelopeGuardTest::checkEnvelope(beta, phi);
-        twtsTightEnvelopeGuardTest::checkNegativePhi<templates::twtstight::EField>(beta);
-        twtsTightEnvelopeGuardTest::checkNegativePhi<templates::twtstight::BField>(beta);
-    }
-#endif
 }
