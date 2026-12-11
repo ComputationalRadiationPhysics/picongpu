@@ -46,6 +46,7 @@ from .applied_field import ConstantAppliedField as ConstantAppliedField
 from .distribution import AnalyticDistribution as AnalyticDistribution
 from .distribution import CylindricalDistribution as CylindricalDistribution
 from .distribution import FoilDistribution as FoilDistribution
+from .distribution import FromOpenPMDDistribution as FromOpenPMDDistribution
 from .distribution import GaussianBunchDistribution as GaussianBunchDistribution
 from .distribution import GaussianDistribution as GaussianDistribution
 from .distribution import UniformDistribution as UniformDistribution
