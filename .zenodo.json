@@ -57,7 +57,8 @@
     },
     {
       "name": "Ordyna, Paweł",
-      "affiliation": "HZDR, TU Dresden"
+      "affiliation": "HZDR, TU Dresden",
+      "orcid": "0009-0007-5067-7326"
     },
     {
       "affiliation": "HZDR",
@@ -284,6 +285,12 @@
     {
       "affiliation": "HZDR, TU-Dresden",
       "name": "Zenker, Erik",
+      "type": "Other"
+    },
+    {
+      "name": "Kluge, Thomas",
+      "affiliation": "HZDR",
+      "orcid": "0000-0003-4861-5584",
       "type": "Other"
     }
   ],
