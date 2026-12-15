@@ -1,54 +1,14 @@
 {
   "creators": [
     {
-      "affiliation": "ELI-NP",
-      "name": "Berceanu, Andrei"
-    },
-    {
-      "affiliation": "HZDR, TU-Dresden",
-      "name": "Carstens, Finn-Ole"
-    },
-    {
-      "affiliation": "HZDR",
-      "name": "Debus, Alexander",
-      "orcid": "0000-0002-3844-3697"
-    },
-    {
-      "affiliation": "HZDR, TU Dresden",
-      "name": "Dietrich, Fabia"
-    },
-    {
-      "affiliation": "CASUS, HZDR",
-      "name": "Ehrig, Simeon",
-      "orcid": "0000-0002-8218-3116"
-    },
-    {
-      "affiliation": "HZDR",
-      "name": "Ermakov, Sergey Konstantin"
-    },
-    {
-      "name": "Juckeland, Guido",
-      "affiliation": "HZDR, TU Dresden",
-      "orcid": "0000-0002-9935-4428"
-    },
-    {
-      "name": "Marre, Brian Edward",
-      "affiliation": "HZDR, TU Dresden",
-      "orcid": "0009-0005-6873-8292"
-    },
-    {
       "name": "Lenz, Julian",
       "affiliation": "CASUS, HZDR",
       "orcid": "0000-0001-5250-0005"
     },
     {
       "affiliation": "HZDR",
-      "name": "Lehmann, Max"
-    },
-    {
-      "affiliation": "CASUS, HZDR",
-      "name": "Afshari, Masoud",
-      "orcid": "0000-0003-4486-9683"
+      "name": "Kelling, Jeffrey",
+      "orcid": "0000-0003-1761-2591"
     },
     {
       "affiliation": "CASUS, HZDR",
@@ -66,22 +26,9 @@
       "orcid": "0000-0001-7990-9564"
     },
     {
-      "name": "Poeschel, Franz",
-      "affiliation": "CASUS, HZDR",
-      "orcid": "0000-0001-7042-5088"
-    },
-    {
-      "affiliation": "HZDR, TU Dresden",
-      "name": "Sprenger, Lennert"
-    },
-    {
       "affiliation": "CASUS, HZDR",
       "name": "Steiniger, Klaus",
       "orcid": "0000-0001-8965-1149"
-    },
-    {
-      "affiliation": "HZDR, TU Dresden",
-      "name": "Tiebel, Jessica"
     },
     {
       "affiliation": "HZDR",
@@ -89,8 +36,78 @@
       "orcid": "0000-0003-1642-0459"
     },
     {
+      "affiliation": "CASUS, HZDR",
+      "name": "Afshari, Masoud",
+      "orcid": "0000-0003-4486-9683"
+    },
+    {
+      "affiliation": "HZDR, TU-Dresden",
+      "name": "Carstens, Finn-Ole",
+      "orcid": "0009-0008-0365-5164"
+    },
+    {
+      "affiliation": "HZDR",
+      "name": "Debus, Alexander",
+      "orcid": "0000-0002-3844-3697"
+    },
+    {
       "affiliation": "HZDR, TU Dresden",
-      "name": "Wolf, Hannes"
+      "name": "Dietrich, Fabia"
+    },
+    {
+      "affiliation": "CASUS, HZDR",
+      "name": "Ehrig, Simeon",
+      "orcid": "0000-0002-8218-3116"
+    },
+    {
+      "affiliation": "HZDR, TU Dresden",
+      "name": "Ghoshal, Hardik",
+      "orcid": "0009-0005-6747-9559"
+    },
+    {
+      "affiliation": "HZDR",
+      "name": "Hirsch-Passicos, Arthur",
+      "orcid": "0009-0004-8609-9511"
+    },
+    {
+      "affiliation": "1Sphere AI",
+      "name": "Kartik, Kushagra"
+    },
+    {
+      "affiliation": "HZDR",
+      "name": "Lehnhardt, Ben"
+    },
+    {
+      "affiliation": "HZDR",
+      "name": "Marquardt, Edgar"
+    },
+    {
+      "name": "Marre, Brian Edward",
+      "affiliation": "HZDR, TU Dresden",
+      "orcid": "0009-0005-6873-8292"
+    },
+    {
+      "affiliation": "University of Wrocław, HZDR",
+      "name": "Optołowicz, Filip",
+      "orcid": "0009-0001-8723-4365"
+    },
+    {
+      "name": "Poeschel, Franz",
+      "affiliation": "CASUS, HZDR",
+      "orcid": "0000-0001-7042-5088"
+    },
+    {
+      "affiliation": "NCAR",
+      "name": "Rao, Nikhil",
+      "orcid": "0000-0003-2639-9892"
+    },
+    {
+      "affiliation": "PES University",
+      "name": "Srivastava, Vaibhav"
+    },
+    {
+      "affiliation": "HZDR, TU Dresden",
+      "name": "Tiebel, Jessica"
     },
     {
       "affiliation": "HZDR, TU Dresden",
@@ -105,13 +122,18 @@
     },
     {
       "affiliation": "HZDR",
-      "name": "Bastrakova, Kseniia",
+      "name": "Bastrakov, Sergei",
+      "orcid": "0000-0003-3396-6154",
       "type": "Other"
     },
     {
       "affiliation": "HZDR",
-      "name": "Bastrakov, Sergei",
-      "orcid": "0000-0003-3396-6154",
+      "name": "Bastrakova, Kseniia",
+      "type": "Other"
+    },
+    {
+      "affiliation": "ELI-NP",
+      "name": "Berceanu, Andrei",
       "type": "Other"
     },
     {
@@ -136,19 +158,14 @@
       "type": "Other"
     },
     {
-      "affiliation": "HZDR, TU Dresden",
-      "name": "Voß, Mika Soren",
+      "affiliation": "HZDR",
+      "name": "Ermakov, Sergey Konstantin",
       "type": "Other"
     },
     {
       "affiliation": "HZDR, TU Dresden",
       "name": "Garten, Marco",
       "orcid": "0000-0001-6994-2475",
-      "type": "Other"
-    },
-    {
-      "affiliation": "HZDR, TU-Dresden",
-      "name": "Göthel, Ilja",
       "type": "Other"
     },
     {
@@ -161,6 +178,11 @@
       "affiliation": "HZDR, TU Dresden",
       "name": "Grund, Alexander",
       "orcid": "0000-0002-7196-8452",
+      "type": "Other"
+    },
+    {
+      "affiliation": "HZDR, TU-Dresden",
+      "name": "Göthel, Ilja",
       "type": "Other"
     },
     {
@@ -180,9 +202,15 @@
       "type": "Other"
     },
     {
+      "name": "Juckeland, Guido",
+      "affiliation": "HZDR, TU Dresden",
+      "orcid": "0000-0002-9935-4428",
+      "type": "Other"
+    },
+    {
+      "name": "Kluge, Thomas",
       "affiliation": "HZDR",
-      "name": "Kelling, Jeffrey",
-      "orcid": "0000-0003-1761-2591",
+      "orcid": "0000-0003-4861-5584",
       "type": "Other"
     },
     {
@@ -193,6 +221,11 @@
     {
       "affiliation": "HZDR, TU Dresden",
       "name": "Lebedev, Anton",
+      "type": "Other"
+    },
+    {
+      "affiliation": "HZDR",
+      "name": "Lehmann, Max",
       "type": "Other"
     },
     {
@@ -237,6 +270,11 @@
       "type": "Other"
     },
     {
+      "affiliation": "HZDR, TU Dresden",
+      "name": "Sprenger, Lennert",
+      "type": "Other"
+    },
+    {
       "affiliation": "HZDR",
       "name": "Starke, Sebastian",
       "type": "Other"
@@ -268,6 +306,11 @@
       "type": "Other"
     },
     {
+      "affiliation": "HZDR, TU Dresden",
+      "name": "Voß, Mika Soren",
+      "type": "Other"
+    },
+    {
       "name": "Wang, Manhui",
       "affiliation": "University of Liverpool",
       "type": "Other"
@@ -278,6 +321,11 @@
       "type": "Other"
     },
     {
+      "affiliation": "HZDR, TU Dresden",
+      "name": "Wolf, Hannes",
+      "type": "Other"
+    },
+    {
       "affiliation": "LogMeIn, Inc.",
       "name": "Worpitz, Benjamin",
       "type": "Other"
@@ -285,12 +333,6 @@
     {
       "affiliation": "HZDR, TU-Dresden",
       "name": "Zenker, Erik",
-      "type": "Other"
-    },
-    {
-      "name": "Kluge, Thomas",
-      "affiliation": "HZDR",
-      "orcid": "0000-0003-4861-5584",
       "type": "Other"
     }
   ],
