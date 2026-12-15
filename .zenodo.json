@@ -121,6 +121,10 @@
       "type": "Other"
     },
     {
+      "name": "Asish",
+      "type": "Other"
+    },
+    {
       "affiliation": "HZDR",
       "name": "Bastrakov, Sergei",
       "orcid": "0000-0003-3396-6154",
@@ -150,6 +154,11 @@
       "affiliation": "HZDR, CASUS",
       "name": "Bussmann, Michael",
       "orcid": "0000-0002-8258-3881",
+      "type": "Other"
+    },
+    {
+      "affiliation": "NVIDIA",
+      "name": "Colgrove, Mat",
       "type": "Other"
     },
     {
@@ -219,6 +228,11 @@
       "type": "Other"
     },
     {
+      "affiliation": "HZDR",
+      "name": "Koßagk, Sophie",
+      "type": "Other"
+    },
+    {
       "affiliation": "HZDR, TU Dresden",
       "name": "Lebedev, Anton",
       "type": "Other"
@@ -237,6 +251,11 @@
     {
       "name": "Meyer, Felix",
       "affiliation": "HZDR, TU Dresden",
+      "type": "Other"
+    },
+    {
+      "affiliation": "RIKEN BDR",
+      "name": "Niina, Toru",
       "type": "Other"
     },
     {
@@ -267,6 +286,15 @@
     {
       "affiliation": "TU-Dresden",
       "name": "Schumann, Conrad",
+      "type": "Other"
+    },
+    {
+      "affiliation": "NVIDIA",
+      "name": "Simpson, Adam",
+      "type": "Other"
+    },
+    {
+      "name": "Singh, Rohit",
       "type": "Other"
     },
     {
