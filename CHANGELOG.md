@@ -1,6 +1,99 @@
 Changelog
 =========
 
+1.0.0
+-----
+
+**Date:** 2026-12-10
+
+This release establishes the PICMI Python frontend as the main entry point for new users and adds exposure of a vast number of features via PICMI.
+It also comes with a general overhaul of the documentation as well as additional convenience tooling like automatic installation of dependencies.
+This is the first version that will be published on PyPI.
+
+Feature-wise the Binning plugin has seen significant improvements and the TWTS laser is now fully functional.
+Many smaller features as well as a large number of refactorings and bug fixes have found their way into this release as well.
+
+Dependencies have been updated.
+Notably:
+
+- alpaka: 2.2.0+
+- mallocMC: v3.0.0+
+- openPMD: 0.17.0+
+- ISAAC: 1.7.0+
+
+**Bug Fixes:**
+
+- PIC:
+  - bug fix ipd ionization #5245
+  - control simulation lifetime #5368
+  - Fix classical temperature functor #5526
+  - Refactor PML data layout #5634
+  - Fix static_cast-bug in TWTSTight laser #5274
+  - guard against rate cache equal to zero #5286
+  - fix infinite instant transition loop #5287
+  - fix IPD accounting in delta energy calculation #5344
+  - Bug fix: Vacuum cells were multiplied by cell size twice in Gaussian profile #5370
+  - Fix PML metadata in checkpoints #5705
+- PMacc:
+  - Small pmacc fixes #5558
+  - fix signal handling #5605
+  - Fix silent value initialization of vector components #5840
+  - Remove buffer view ctors #5882
+- plugins:
+  - Fix bugs in and refactor toSlice.hpp #5309
+  - plugin: fix openPMD source list #5381
+  - fix folder creation #5403
+  - fix broken cmd flag list #5486
+  - Fix position of foil in transition radiation plugin. #5553
+  - Make particle rendering in ISAAC plugin weight independent #5893
+  - Checkpoint-restart: Fix reading of RNG states #5323
+  - fix position offsets not being calculated correctly in Binning Plugin #5335
+  - Remove normalization from the Binning plugin #5342
+  - Binning plugin axis rework #5347
+  - Fix in cell position of binning #5363
+  - Fix unitSI of omega in openPMD output of transition radiation plugin #5522
+  - broadcast reduceCounter after restart in binning #5645
+  - Density loading: Explicitly open Iterations #5764
+  - Fix leaving particle binner not being called #5772
+- tools:
+  - Harden cut command in Snakefiles #5288
+  - Fix typos in cfg files in LWFA example #5361
+  - Remove openib.conf from .tpl files #5369
+  - add missing exit codes pic-create #5440
+  - Fix checkpoint restarting with edited checkpoints #5681
+- other:
+  - Adapted Snakemake param file to match LWFA example parameters #5247
+  - toml11/nlohmann-json: avoid symbol clashes with different versions in upstream dependencies #5367
+  - fix picmi laser centroid to laser init calculation #5422
+  - fix pypicongpu translation of ADK linear polarization #5432
+  - Add range checks for parameters in atomicPhysics/IPD #5423
+  - fix bug in PICMI ionization configuration for some elements #5424
+  - Moving window bugfix #5358
+  - Fix CFL condition assert messages #5365
+  - allow restart/remove outdated check in tpl w/o cuda_memtest #5444
+  - Fix test discovery #5473
+  - prevent virtual particle start position from underflow #5748
+  - Use PICMI-standard laser `duration` (1/e field width) in Gaussian lasers #5759
+  - Fix zero Debye length in collision screening diagnostics #5853
+  - fix constexpr variable usage in device code #5880
+
+**Features:**
+- other:
+  - openPMD plugin: Rename --openPMD.json, --openPMD.toml and --openPMD.jsonRestart #5624
+  - `pic-deps`: CLI entry point for autoinstallation of dependencies #5823
+  - bash preset dependency auto-install #5865
+  - picmi: normalize the public export surface and documentation #5875
+
+**Refactoring:**
+- tools:
+  - Update tbg to use more bash built ins #5427
+- other:
+  - Refactor laser implementation #5318
+
+**User Input Changes:**
+- Refactor laser implementation #5318
+- openPMD plugin: Rename --openPMD.json, --openPMD.toml and --openPMD.jsonRestart #5624
+
 0.8.0
 -----
 
