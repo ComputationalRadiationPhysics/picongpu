@@ -7,31 +7,33 @@ License: GPLv3+
 
 from typing import Literal
 
+import numpy as np
 from pydantic import BaseModel, Field, field_validator
 
 from ....grid import Vec3_int
 
-_INT32_MIN = -(2**31)
-_INT32_MAX = 2**31 - 1
+_INT32_MIN = int(np.iinfo(np.int32).min)
+_INT32_MAX = int(np.iinfo(np.int32).max)
 
 
 class FromOpenPMD(BaseModel):
     """
-    Density values loaded from an openPMD file of a previous run.
+    Density values loaded from a single scalar dataset in an openPMD file of a
+    previous run.
 
-    Binds the native ``densityProfiles::FromOpenPMDImpl``. A single scalar
-    dataset is read; its orientation follows the openPMD ``axisLabels`` and
-    ``dataOrder`` metadata (only the native ``C`` data order is supported).
+    The dataset must have the same dimensionality as the simulation and ``C``
+    data order. All openPMD metadata is ignored except the mesh ``axisLabels``
+    attribute, which must be ``('x', 'y', 'z')`` or ``('z', 'y', 'x')`` for 3D
+    (``('x', 'y')`` or ``('y', 'x')`` for 2D); when absent, x-y-z order is
+    assumed. Stored values are used as-is, without unit conversion, in
+    ``BASE_DENSITY_SI`` units. Cells without a file value use
+    ``default_density``.
 
-    A value at file index ``i`` sets the density of total cell ``i + offset``
-    (equivalently, total cell ``T`` reads file index ``T - offset``), so a
-    positive ``offset`` means the file values start at file index ``offset``. In
-    the compressed native phrasing, each file value is the density at "total
-    cell index - offset".
-
-    The native build-time option to leave the filename empty and supply a
-    "runtime density file" via the command line is not represented here; a real
-    ``filename`` is required.
+    ``offset`` (default ``(0, 0, 0)``, may be negative) shifts the data in
+    cells: a file value at index ``i`` sets total cell ``i + offset``. For
+    example, ``offset=(10, 0, 0)`` puts file index 0 in cell 10, and cells
+    0-9 use ``default_density``. Total cell indices include all moving-window
+    slides; the z component is ignored on a 2D grid.
     """
 
     type_fromopenpmd: Literal[True] = True
@@ -46,7 +48,7 @@ class FromOpenPMD(BaseModel):
     """openPMD iteration to read (unrelated to the simulation's own iteration)"""
 
     offset: Vec3_int = (0, 0, 0)
-    """offset in cells (total cell index - offset) per x, y, z; may be negative"""
+    """offset in cells per x, y, z; may be negative"""
 
     default_density: float = 0.0
     """density for cells without a corresponding file value, in BASE_DENSITY_SI"""

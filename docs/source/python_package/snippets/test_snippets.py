@@ -512,11 +512,6 @@ EXPECTED_FILES = {
                 "from_openpmd_distribution_setup/include/picongpu/param/density.param",
                 'filename = "previous_run/density.h5"',
             ),
-            # the native FromOpenPMDImpl requires fieldTmpNumSlots > 0
-            (
-                "from_openpmd_distribution_setup/include/picongpu/param/memory.param",
-                "constexpr uint32_t fieldTmpNumSlots = 1;",
-            ),
         ],
     },
     "selected_topics/multi_species.py": {

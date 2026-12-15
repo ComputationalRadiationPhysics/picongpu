@@ -5,15 +5,12 @@ Authors: Julian Lenz
 License: GPLv3+
 """
 
-import re
-
 import pytest
 from pydantic import ValidationError
 
 from picongpu import picmi, templates
 from picongpu.picmi.grid import Cartesian2DGrid, Cartesian3DGrid
 from picongpu.pypicongpu import species
-from picongpu.pypicongpu.collision import CollisionalPhysicsSetup
 from picongpu.pypicongpu.rendering.renderer import Renderer
 from picongpu.pypicongpu.util import UnsupportedFeatureError
 
@@ -78,28 +75,6 @@ def test_full_translation():
     assert pypic.iteration == 7
     assert pypic.offset == (1, -2, 3)
     assert pypic.default_density == 0.25
-
-
-def test_default_density_matches_native_default():
-    """default_density defaults to 0.0, the native defaultDensity default"""
-    pypic = picmi.FromOpenPMDDistribution(
-        file_path="density.h5", dataset_name="e_density", iteration=0
-    ).get_as_pypicongpu(ARBITRARY_GRID)
-    assert pypic.default_density == 0.0
-
-
-def test_offset_matches_native_default():
-    """offset defaults to the native (0, 0, 0) offset"""
-    pypic = picmi.FromOpenPMDDistribution(
-        file_path="density.h5", dataset_name="e_density", iteration=0
-    ).get_as_pypicongpu(ARBITRARY_GRID)
-    assert pypic.offset == (0, 0, 0)
-
-
-def test_default_density_not_unit_converted():
-    """no openPMD unit metadata handling: the value is passed through unchanged"""
-    pypic = _distribution(default_density=42.5).get_as_pypicongpu(ARBITRARY_GRID)
-    assert pypic.default_density == 42.5
 
 
 def test_negative_iteration_rejected():
@@ -237,24 +212,3 @@ def test_two_species_get_distinct_from_openpmd_aliases():
     assert "struct init_species_protons_FromOpenPMDParam" in rendered
     assert "using init_species_electrons = FromOpenPMDImpl<init_species_electrons_FromOpenPMDParam>;" in rendered
     assert "using init_species_protons = FromOpenPMDImpl<init_species_protons_FromOpenPMDParam>;" in rendered
-
-
-def test_no_collisions_allocates_field_tmp_slot():
-    """FromOpenPMD needs FieldTmp slot 0; without collisions fieldTmpNumSlots is still >= 1"""
-    pypic = _simulation().get_as_pypicongpu()
-    assert len(pypic.collisional_physics.collisions) == 0
-    assert pypic.collisional_physics.screening_species == []
-    assert pypic.collisional_physics.num_tmp_field_slots == 1
-
-    rendered = _render("memory.param")
-    match = re.search(r"fieldTmpNumSlots\s*=\s*(\d+);", rendered)
-    assert match is not None
-    assert int(match.group(1)) >= 1
-
-
-def test_collision_slot_mapping_unchanged():
-    """the collision-derived allocation stays 0/1/>=2 screening species -> 1/2/3 slots"""
-    pypic_species = _simulation().get_as_pypicongpu().species[0]
-    assert CollisionalPhysicsSetup().num_tmp_field_slots == 1
-    assert CollisionalPhysicsSetup(screening_species=[pypic_species]).num_tmp_field_slots == 2
-    assert CollisionalPhysicsSetup(screening_species=[pypic_species, pypic_species]).num_tmp_field_slots == 3

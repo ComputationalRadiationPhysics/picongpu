@@ -15,8 +15,7 @@ Seeds a species' density from the openPMD output of a previous run.
 
 # Illustrative snippet: it only configures the profile and writes the input
 # files. Running the resulting setup requires an openPMD file from a previous
-# run, which the user must supply -- no such file ships with PIConGPU. The
-# documentation test harness only generates these inputs.
+# run, which you must supply -- no such file ships with PIConGPU.
 
 from pathlib import Path
 
@@ -29,7 +28,7 @@ grid = picmi.Cartesian3DGrid(
     lower_boundary_conditions=["periodic", "periodic", "periodic"],
     upper_boundary_conditions=["periodic", "periodic", "periodic"],
 )
-solver = picmi.ElectromagneticSolver(method="Yee", cfl=0.7, grid=grid)
+solver = picmi.ElectromagneticSolver(method="Yee", cfl=0.5, grid=grid)
 
 # reuse the electron density field written by an earlier run
 density = picmi.FromOpenPMDDistribution(

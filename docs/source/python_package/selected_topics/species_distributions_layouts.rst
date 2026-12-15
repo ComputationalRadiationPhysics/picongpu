@@ -234,28 +234,32 @@ The available distributions are:
       :end-before: electrons = picmi.Species
 
 :class:`~picongpu.picmi.distribution.FromOpenPMDDistribution`
-   Seeds a species' density from the openPMD output of a previous run
-   (a single scalar dataset; not a particle list). ``file_path`` must point at
-   an openPMD file produced by a previous run; the snippet below is
-   illustrative and no such file ships with PIConGPU. ``dataset_name`` and
-   ``iteration`` select the data, the optional ``offset`` (default
-   ``[0, 0, 0]``; negative values are supported) shifts it in cells and
-   ``default_density`` fills cells without a corresponding file value (in
-   units of ``BASE_DENSITY_SI``). The dataset must be a scalar dataset of type
-   ``float_X`` (a type mismatch causes errors), and its dimensionality must
-   match the simulation dimensionality. The file is an HDF5 or ADIOS2 openPMD
-   file holding the scalar dataset ``dataset_name`` in iteration ``iteration``,
-   with ``C`` data order (the only supported order); its orientation follows
-   the native openPMD handling and no openPMD unit metadata is interpreted.
-   ``axisLabels`` is optional: when it is absent, x-y-z order is assumed, so a
-   z-y-x file must carry the attribute (unknown labels are rejected at load).
-   ``offset`` maps file indices to cells: a value at file index ``i`` sets the
-   density of total cell ``i + offset`` (equivalently, total cell ``T`` reads
-   file index ``T - offset``), so a positive ``offset`` means the file values
-   start at file index ``offset``. In the compressed native phrasing, each file
-   value is the density at "total cell index - offset"; the index is the
-   *total* cell index, including any moving-window slides. ``offset`` is a
-   3-tuple whose z component is ignored on a 2D grid. Running this profile requires a build with the openPMD API available
+   Loads a species' density from a single scalar dataset in an openPMD file
+   written by a previous run (not a particle list). ``file_path`` is the
+   openPMD file, and ``dataset_name``/``iteration`` select the data. The
+   snippet below is illustrative; no such file ships with PIConGPU.
+
+   The dataset must be scalar, have the same dimensionality as the simulation,
+   and match the simulation's core precision set by
+   :attr:`~picongpu.picmi.simulation.Simulation.picongpu_precision`. Only
+   ``C`` data order is supported. All openPMD metadata is ignored except the
+   mesh ``axisLabels`` attribute, which must be ``('x', 'y', 'z')`` or
+   ``('z', 'y', 'x')`` for 3D (``('x', 'y')`` or ``('y', 'x')`` for 2D); when
+   absent, x-y-z order is assumed.
+
+   Stored values are used as-is, without unit conversion (openPMD unit
+   metadata is ignored), and are assumed to be in ``BASE_DENSITY_SI`` units
+   (see :attr:`~picongpu.picmi.simulation.Simulation.picongpu_base_density`).
+   Cells without a file value use ``default_density`` (also in
+   ``BASE_DENSITY_SI`` units).
+
+   ``offset`` (default ``[0, 0, 0]``, may be negative) shifts the data in
+   cells: a file value at index ``i`` sets total cell ``i + offset``. For
+   example, ``offset=(10, 0, 0)`` puts file index 0 in cell 10, and cells
+   0-9 use ``default_density``. Total cell indices include all moving-window
+   slides; the z component is ignored on a 2D grid.
+
+   Running this profile requires a build with the openPMD API available
    (see the "openPMD API" section of ``INSTALL.rst``, i.e.
    :ref:`the dependencies <install-dependencies>`).
 

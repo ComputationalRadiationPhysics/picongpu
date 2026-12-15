@@ -5,14 +5,15 @@ Authors: Julian Lenz
 License: GPLv3+
 """
 
+import numpy as np
 from pydantic import Field, field_validator
 
 from ...pypicongpu import species, util
 from .._copy_attributes import default_converts_to
 from .Distribution import Distribution
 
-_INT32_MIN = -(2**31)
-_INT32_MAX = 2**31 - 1
+_INT32_MIN = int(np.iinfo(np.int32).min)
+_INT32_MAX = int(np.iinfo(np.int32).max)
 
 
 @default_converts_to(
@@ -23,24 +24,28 @@ _INT32_MAX = 2**31 - 1
 )
 class FromOpenPMDDistribution(Distribution):
     """
-    Seed a species' density from the openPMD data of a previous run.
+    Load a species' density from a single scalar dataset in an openPMD file
+    written by a previous run.
 
-    The density field is read through PIConGPU's ``CreateDensity`` path (not as
-    a particle list): a value at file index ``i`` sets the density of total cell
-    ``i + offset`` (equivalently, total cell ``T`` reads file index
-    ``T - offset``), so a positive ``offset`` means the file values start at
-    file index ``offset``. In the compressed native phrasing, each file value is
-    the density at "total cell index - offset". Cells without a matching file
-    value use ``default_density``.
+    ``file_path`` points to the openPMD file; ``dataset_name`` and
+    ``iteration`` select the scalar density dataset. Its dimensionality must
+    match the simulation's, its type must match the simulation's core precision
+    set by :attr:`~picongpu.picmi.simulation.Simulation.picongpu_precision`,
+    and only ``C`` data order is supported. All openPMD metadata is ignored
+    except the mesh ``axisLabels`` attribute, which must be
+    ``('x', 'y', 'z')`` or ``('z', 'y', 'x')`` for 3D (``('x', 'y')`` or
+    ``('y', 'x')`` for 2D); when absent, x-y-z order is assumed.
 
-    Only a single dataset is read and its orientation follows the native
-    ``axisLabels``/``dataOrder`` handling (only the ``C`` data order is
-    supported). No openPMD unit metadata is interpreted; the density values are
-    in units of the simulation's ``BASE_DENSITY_SI``.
+    Stored values are used as-is, without unit conversion (openPMD unit
+    metadata is ignored), and are assumed to be in ``BASE_DENSITY_SI`` units
+    (see :attr:`~picongpu.picmi.simulation.Simulation.picongpu_base_density`).
+    Cells without a file value use ``default_density``.
 
-    The native option to leave the filename empty and supply a "runtime density
-    file" via the command line is not exposed through PICMI; pass a real
-    ``file_path``.
+    ``offset`` (default ``(0, 0, 0)``, may be negative) shifts the data in
+    cells: a file value at index ``i`` sets total cell ``i + offset``. For
+    example, ``offset=(10, 0, 0)`` puts file index 0 in cell 10, and cells
+    0-9 use ``default_density``. Total cell indices include all moving-window
+    slides; the z component is ignored on a 2D grid.
     """
 
     file_path: str = Field(min_length=1, description="path to the openPMD input file (must not be empty)")
@@ -55,7 +60,7 @@ class FromOpenPMDDistribution(Distribution):
     )
 
     offset: tuple[int, int, int] = (0, 0, 0)
-    """offset in cells (total cell index - offset) per x, y, z; may be negative"""
+    """offset in cells per x, y, z; may be negative"""
 
     default_density: float = 0.0
     """density for cells without a corresponding file value, in BASE_DENSITY_SI"""
@@ -71,18 +76,14 @@ class FromOpenPMDDistribution(Distribution):
         return offset
 
     def check(self, *_):
-        """Reject deactivating fill-in (``fill_in=False``): the native profile always fills in,
-        re-loading the file part matching the current domain position whenever the functor is
-        instantiated."""
+        """Reject ``fill_in=False``: this profile always fills in, loading the
+        part of the file matching the current domain when the density profile is
+        initialized."""
         util.unsupported("fill in not active", self.fill_in, True)
 
     def __call__(self, x, y, z):
-        """
-        Density from an openPMD file cannot be evaluated in Python.
-
-        The profile is read and evaluated on the device from the file's dataset;
-        there is no closed-form Python expression to call.
-        """
+        """Raise ``UnsupportedFeatureError``: the density is read and evaluated on
+        the device and is not available as a Python expression."""
         raise util.UnsupportedFeatureError(
             "evaluating the FromOpenPMDDistribution density in Python (it is evaluated on the device)",
             (x, y, z),
