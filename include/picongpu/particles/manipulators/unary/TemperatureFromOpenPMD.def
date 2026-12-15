@@ -1,0 +1,131 @@
+/* Copyright 2026 Arthur Hirsch-Passicos
+ *
+ * This file is part of PIConGPU.
+ *
+ * PIConGPU is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * PIConGPU is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with PIConGPU.
+ * If not, see <http://www.gnu.org/licenses/>.
+ */
+
+//! @file defines the functor setting a temperature taken from an openPMD file
+
+#if (ENABLE_OPENPMD == 1)
+
+#    pragma once
+
+#    include "picongpu/defines.hpp"
+#    include "picongpu/particles/manipulators/unary/FreeTotalCellOffsetRng.def"
+
+#    include <pmacc/math/operation.hpp>
+#    include <pmacc/random/distributions/Normal.hpp>
+
+#    include <cstdint>
+
+namespace picongpu::particles::manipulators::unary
+{
+    namespace acc
+    {
+        /** Device-side functor adding a thermal momentum with the temperature of the cell read from a file
+         *
+         * @tparam T_ParamClass configuration parameter, follows requirements of param::TemperatureFromOpenPMDCfg
+         * @tparam T_ValueFunctor pmacc::math::operation::*, binary functor type to add a new momentum to an old one
+         * @tparam T_SpeciesType species the manipulator is applied to
+         */
+        template<typename T_ParamClass, typename T_ValueFunctor, typename T_SpeciesType>
+        struct TemperatureFromOpenPMD;
+    } // namespace acc
+
+    namespace param
+    {
+        //! Configuration struct for the unary manipulator TemperatureFromOpenPMD
+        struct TemperatureFromOpenPMDCfg
+        {
+            /** Path to the openPMD input file
+             *
+             * Set it to "" to take the file given at runtime with the command line option
+             * --<species>_runtimeDensityFile of the species the manipulator is applied to, the same file as the
+             * density of that species (densityProfiles::FromOpenPMDImpl).
+             * The usual openPMD API naming scheme for file-based iteration encoding is supported.
+             * Relative paths are relative to the directory PIConGPU is started in: with tbg and the standard .tpl
+             * files, the simOutput directory.
+             */
+            static constexpr char const* filename = "";
+
+            //! Name of the mesh in the file, a plain name such as "T_e", not a path inside the file
+            static constexpr char const* datasetName = "temperature";
+
+            //! Iteration in the file (not related to the simulation time step)
+            static constexpr uint32_t iteration = 0;
+
+            /** Offset in cells: each value in the file is the temperature of the cell (file index + offset)
+             *
+             * In (x, y, z) coordinates, may be negative.
+             */
+            static constexpr DataSpace<simDim> offset = DataSpace<DIM3>(0, 0, 0).shrink<simDim>();
+
+            /** Temperature of the cells not covered by the file
+             *  unit: keV
+             */
+            static constexpr float_X defaultTemperature = 0.0_X;
+        };
+    } // namespace param
+
+    /** Add thermal momentum with a temperature taken, cell by cell, from a mesh of an openPMD file
+     *
+     * For each macroparticle, the temperature of its cell is read from the file and a momentum following the
+     * Maxwell-Boltzmann distribution of that temperature is sampled and combined with the existing momentum, as in
+     * unary::Temperature. Non-relativistic: use it for temperatures well below the rest energy of the species.
+     *
+     * The mesh is the one described by T_ParamClass: scalar, float or double, simDim dimensions, C data order.
+     * One value in the file is the value of one cell, with the cell index shifted by the offset; the grid spacing
+     * of the file is not used, so the file has to be written on the cell grid of the simulation.
+     * The axisLabels attribute of the mesh gives the order of the axes.
+     *
+     * The unit is taken from the unitDimension and unitSI attributes of the mesh:
+     *   - temperature (unitDimension theta = 1): unitSI converts to K, e.g. 1.160451812e7 for values in keV
+     *   - energy (unitDimension L^2 M T^-2): unitSI converts to J
+     *   - no unit (unitDimension not set): values times unitSI are taken as keV
+     * Other unitDimensions stop the simulation with an error.
+     * Negative temperatures are treated as 0. Cells not covered by the file get T_ParamClass::defaultTemperature.
+     *
+     * Independent of the other initialization steps: it can be combined with any density profile and with any
+     * way of setting the charge state, and two species can read different meshes (e.g. electron and ion
+     * temperature).
+     *
+     * @note Momentum is added (by default) to the existing one: when electrons are derived from ions, set the
+     *       temperatures after deriving, or the electrons get the ion momentum as well.
+     * @note Uses FieldTmp slot 0 while the manipulator runs: memory.param needs fieldTmpNumSlots >= 1.
+     * @note Requires PIConGPU to be built with openPMD.
+     *
+     * @tparam T_ParamClass configuration parameter, follows requirements of param::TemperatureFromOpenPMDCfg
+     * @tparam T_ValueFunctor pmacc::math::operation::*, binary functor type to combine the sampled momentum with
+     *                        the existing one
+     */
+    template<
+        typename T_ParamClass = param::TemperatureFromOpenPMDCfg,
+        typename T_ValueFunctor = pmacc::math::operation::Add>
+    struct TemperatureFromOpenPMD
+    {
+        //! Resolve the manipulator for the species it is applied to
+        template<typename T_SpeciesType>
+        struct apply
+        {
+            using type = FreeTotalCellOffsetRng<
+                acc::TemperatureFromOpenPMD<T_ParamClass, T_ValueFunctor, T_SpeciesType>,
+                pmacc::random::distributions::Normal<float_X>>;
+        };
+    };
+
+} // namespace picongpu::particles::manipulators::unary
+
+#endif
