@@ -9,6 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from picongpu import picmi, templates
+from picongpu.pypicongpu.collision import CollisionalPhysicsSetup
 from picongpu.picmi.grid import Cartesian2DGrid, Cartesian3DGrid
 from picongpu.pypicongpu import species
 from picongpu.pypicongpu.rendering.renderer import Renderer
@@ -152,6 +153,26 @@ def test_used_as_species_density_input():
     density_operations = [op for op in operations if isinstance(op, species.operation.SimpleDensity)]
     assert len(density_operations) == 1
     assert isinstance(density_operations[0].profile, species.operation.densityprofile.FromOpenPMD)
+
+
+def test_from_openpmd_requires_field_tmp_slot():
+    """the generated setup reserves at least one FieldTmp slot for a FromOpenPMD profile"""
+    pypic = _simulation().get_as_pypicongpu()
+    assert pypic.collisional_physics.num_tmp_field_slots >= 1
+
+
+def test_from_openpmd_rejected_without_field_tmp_slot(monkeypatch):
+    """validation rejects a FromOpenPMD profile when no FieldTmp slot is reserved"""
+    monkeypatch.setattr(CollisionalPhysicsSetup, "num_tmp_field_slots", property(lambda self: 0))
+    with pytest.raises(ValidationError, match="FromOpenPMD.*FieldTmp slot"):
+        _simulation().get_as_pypicongpu()
+
+
+def test_other_profiles_do_not_require_field_tmp_slot(monkeypatch):
+    """the FieldTmp slot requirement is specific to FromOpenPMD profiles"""
+    monkeypatch.setattr(CollisionalPhysicsSetup, "num_tmp_field_slots", property(lambda self: 0))
+    pypic = _simulation(picmi.UniformDistribution(density=42)).get_as_pypicongpu()
+    assert pypic.collisional_physics.num_tmp_field_slots == 0
 
 
 def test_density_param_renders_native_struct():

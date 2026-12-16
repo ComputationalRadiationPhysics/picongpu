@@ -17,6 +17,7 @@ from pydantic import (
     computed_field,
     field_serializer,
     field_validator,
+    model_validator,
 )
 
 from picongpu.pypicongpu.collision import CollisionalPhysicsSetup
@@ -24,7 +25,8 @@ from picongpu.pypicongpu.output.radiation import RadiationPlugin
 from picongpu.pypicongpu.output.timestepspec import TimeStepSpec
 from picongpu.pypicongpu.particle_functor.particle_functor import ParticleFunctor
 from picongpu.pypicongpu.species.constant.synchrotron import SynchrotronParams
-from picongpu.pypicongpu.species.operation import AnyOperation
+from picongpu.pypicongpu.species.operation import AnyOperation, SimpleDensity
+from picongpu.pypicongpu.species.operation.densityprofile import FromOpenPMD
 from picongpu.pypicongpu.species.species import Species
 
 from .backgroundfield import BackgroundField
@@ -185,6 +187,21 @@ class Simulation(RenderedObject, BaseModel):
         if not any(isinstance(o, RadiationPlugin) for o in outputs):
             return outputs + default
         return outputs
+
+    @model_validator(mode="after")
+    def _validate_from_openpmd_field_tmp_slots(self):
+        """FromOpenPMD density profiles read into a temporary field and need at least one fieldTmp slot."""
+        uses_from_openpmd = any(
+            isinstance(operation, SimpleDensity) and isinstance(operation.profile, FromOpenPMD)
+            for operation in self.init_operations
+        )
+        num_slots = self.collisional_physics.num_tmp_field_slots
+        if uses_from_openpmd and num_slots <= 0:
+            raise ValueError(
+                "FromOpenPMD density profiles require at least one FieldTmp slot "
+                f"(fieldTmpNumSlots > 0), but the collision setup reserves {num_slots}."
+            )
+        return self
 
     @field_serializer("customuserinput")
     def _render_custom_user_input_list(self, value) -> dict[str, Any] | None:

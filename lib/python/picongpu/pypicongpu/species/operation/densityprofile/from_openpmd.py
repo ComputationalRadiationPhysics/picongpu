@@ -34,6 +34,9 @@ class FromOpenPMD(BaseModel):
     example, ``offset=(10, 0, 0)`` puts file index 0 in cell 10, and cells
     0-9 use ``default_density``. Total cell indices include all moving-window
     slides; the z component is ignored on a 2D grid.
+
+    The profile needs one temporary field slot (``fieldTmpNumSlots >= 1``),
+    which the generated setup reserves automatically.
     """
 
     type_fromopenpmd: Literal[True] = True

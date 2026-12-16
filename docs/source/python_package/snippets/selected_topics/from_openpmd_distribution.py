@@ -28,7 +28,7 @@ grid = picmi.Cartesian3DGrid(
     lower_boundary_conditions=["periodic", "periodic", "periodic"],
     upper_boundary_conditions=["periodic", "periodic", "periodic"],
 )
-solver = picmi.ElectromagneticSolver(method="Yee", cfl=0.5, grid=grid)
+solver = picmi.ElectromagneticSolver(method="Yee", cfl=0.99, grid=grid)
 
 # reuse the electron density field written by an earlier run
 density = picmi.FromOpenPMDDistribution(
