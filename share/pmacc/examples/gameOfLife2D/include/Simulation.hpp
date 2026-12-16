@@ -147,8 +147,8 @@ namespace gol
              * This is saved by init to be used by the kernel to identify itself. */
             evo.init(layout.sizeND(), Space::create(1));
 
-            buff1 = std::make_unique<Buffer>(layout, false);
-            buff2 = std::make_unique<Buffer>(layout, false);
+            buff1 = std::make_unique<Buffer>(layout);
+            buff2 = std::make_unique<Buffer>(layout);
 
             /* Set up the future data exchange. In this case we need to copy the
              * border cells of our neighbors to our guard cells, since we only read
