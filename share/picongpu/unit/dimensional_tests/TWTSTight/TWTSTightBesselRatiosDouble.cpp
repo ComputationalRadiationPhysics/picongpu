@@ -1,4 +1,4 @@
-/* Copyright 2014-2024 Alexander Debus
+/* Copyright 2024-2026 Rene Widera, Alexander Debus
  *
  * This file is part of PIConGPU.
  *
@@ -17,9 +17,9 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "BesselRatios.hpp"
 
-#pragma once
-
-#include "picongpu/fields/background/templates/TWTS/BField.hpp"
-#include "picongpu/fields/background/templates/TWTS/EField.hpp"
-#include "picongpu/fields/background/templates/TWTS/TWTS.tpp"
+void testTWTSTightBesselRatiosDouble()
+{
+    testBesselRatios<double>();
+}
