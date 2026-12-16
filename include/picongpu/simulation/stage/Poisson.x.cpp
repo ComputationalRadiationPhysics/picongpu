@@ -459,15 +459,18 @@ namespace picongpu
                     float_64 const meanRhoCorrRel = maxAbsRho > 0.0 ? pmacc::math::abs(meanRhoCorr) / maxAbsRho : 0.0;
 
                     if(mainRank)
+                    {
                         log<picLog::PHYSICS>(
                             "  - offsetting mean of rho by: %1% to reach target mean: %2%. "
                             "Relative offset (to max |rho|): %3%, as required by requested combination"
                             " of periodic and %4% boundary conditions.")
                             % meanRhoCorr % targetMeanRho % meanRhoCorrRel % boundaryConditions.name;
-                    if(meanRhoCorrRel > 1e-3) // Arbitrary threshold for "large" relative offset. May need tweaking.
-                        log<picLog::PHYSICS>("  - Warning: large relative offset of rho mean: %1%. The generated "
-                                             "field may be inaccurate.")
-                            % meanRhoCorrRel;
+                        if(meanRhoCorrRel
+                           > 1e-3) // Arbitrary threshold for "large" relative offset. May need tweaking.
+                            log<picLog::PHYSICS>("  - Warning: large relative offset of rho mean: %1%. The generated "
+                                                 "field may be inaccurate.")
+                                % meanRhoCorrRel;
+                    }
 
                     pmacc::algorithms::forEachCell(
                         coreBorderMapper,

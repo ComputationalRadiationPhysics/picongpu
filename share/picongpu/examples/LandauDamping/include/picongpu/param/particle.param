@@ -63,7 +63,7 @@ namespace picongpu
          *      be created / will be deleted
          *
          *  unit: none */
-        constexpr float_X MIN_WEIGHTING = 0.00005;
+        constexpr float_X MIN_WEIGHTING = 0.05;
 
         namespace manipulators
         {

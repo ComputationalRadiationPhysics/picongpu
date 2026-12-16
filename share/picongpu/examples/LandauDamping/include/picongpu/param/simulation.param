@@ -51,17 +51,13 @@ namespace picongpu
     {
         /** Duration of one timestep
          *  unit: seconds */
-        constexpr float_64 DELTA_T_SI = 4.870073e-15;
-
+        constexpr float_64 DELTA_T_SI = 1.916204e-15;
         /** equals X
          *  unit: meter */
-
-        /** equals X
-         *  unit: meter */
-        constexpr float_64 CELL_WIDTH_SI = 1.0e-5;
+        constexpr float_64 CELL_WIDTH_SI = 1.0e-6;
         /** equals Y
          *  unit: meter */
-        constexpr float_64 CELL_HEIGHT_SI = 1.5e-6;
+        constexpr float_64 CELL_HEIGHT_SI = CELL_WIDTH_SI;
         /** equals Z
          *  unit: meter */
         constexpr float_64 CELL_DEPTH_SI = CELL_WIDTH_SI;
