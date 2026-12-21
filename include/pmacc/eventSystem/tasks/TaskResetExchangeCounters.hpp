@@ -1,5 +1,4 @@
-/* Copyright 2013-2024 Felix Schmitt, Rene Widera, Benjamin Worpitz,
- *                     Alexander Grund
+/* Copyright 2026 PIConGPU contributors
  *
  * This file is part of PMacc.
  *
@@ -22,23 +21,37 @@
 
 #pragma once
 
-#include "pmacc/dimensions/DataSpace.hpp"
+#include "pmacc/eventSystem/events/kernelEvents.hpp"
 #include "pmacc/eventSystem/tasks/DeviceTask.hpp"
-#include "pmacc/types.hpp"
+
+#include <alpaka/alpaka.hpp>
+
+#include <cstdint>
 
 namespace pmacc
 {
-    template<typename T_DeviceBuffer>
-    class TaskGetCurrentSizeFromDevice : public DeviceTask
+    /** Zero the device counters of one exchange counter group.
+     *
+     * @tparam T_Counters exchange counter group, see pmacc::ExchangeCounters
+     */
+    template<typename T_Counters>
+    class TaskResetExchangeCounters : public DeviceTask
     {
     public:
-        TaskGetCurrentSizeFromDevice(T_DeviceBuffer& buff) : DeviceTask(), buffer(&buff)
+        TaskResetExchangeCounters(T_Counters& counters) : DeviceTask(), counters(&counters)
         {
         }
 
-        ~TaskGetCurrentSizeFromDevice() override
+        ~TaskResetExchangeCounters() override
         {
-            notify(this->myId, GETVALUE, nullptr);
+            notify(this->myId, SETVALUE, nullptr);
+        }
+
+        void init() override
+        {
+            auto queue = this->getAlpakaQueue();
+            alpaka::memset(queue, counters->deviceBuffer(), std::uint8_t{0});
+            activate();
         }
 
         bool executeIntern() override
@@ -50,24 +63,12 @@ namespace pmacc
         {
         }
 
-        void init() override
-        {
-            auto queue = this->getAlpakaQueue();
-            alpaka::memcpy(
-                queue,
-                buffer->sizeHostSideBuffer(),
-                buffer->sizeDeviceSideBuffer(),
-                MemSpace<DIM1>(1).toAlpakaMemVec());
-            this->activate();
-        }
-
         std::string toString() override
         {
-            return "TaskGetCurrentSizeFromDevice";
+            return "TaskResetExchangeCounters";
         }
 
     private:
-        T_DeviceBuffer* buffer;
+        T_Counters* counters;
     };
-
 } // namespace pmacc
