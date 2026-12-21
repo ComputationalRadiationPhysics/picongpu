@@ -26,6 +26,8 @@
 #include "pmacc/mpi/GetMPI_Op.hpp"
 #include "pmacc/types.hpp"
 
+#include <limits>
+
 namespace pmacc
 {
     namespace math
@@ -56,15 +58,21 @@ namespace pmacc
                 };
 
                 /**
-                 * @brief The neutral element for Max is the minimum representable number.
+                 * @brief The neutral element for Max is negative infinity if available, or the lowest finite value.
                  * @tparam T_Value The value type for which to get the neutral element.
                  */
                 template<typename T_Value>
                 struct NeutralElement<Max, T_Value>
                 {
-                    static constexpr T_Value value = T_Value(std::numeric_limits<T_Value>::min());
+                    static constexpr T_Value value = []
+                    {
+                        using Limits = std::numeric_limits<T_Value>;
+                        if constexpr(Limits::has_infinity)
+                            return -Limits::infinity();
+                        else
+                            return Limits::lowest();
+                    }();
                 };
-
 
             } // namespace traits
 
