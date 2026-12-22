@@ -25,12 +25,14 @@
 
 #if (ENABLE_ISAAC == 1) && (SIMDIM == DIM3)
 
+#    include "picongpu/fields/FieldTmp.hpp"
 #    include "picongpu/param/isaac.param"
 #    include "picongpu/particles/filter/filter.hpp"
 #    include "picongpu/particles/particleToGrid/ComputeFieldValue.hpp"
 #    include "picongpu/plugins/ILightweightPlugin.hpp"
 #    include "picongpu/plugins/PluginRegistry.hpp"
 #    include "picongpu/plugins/output/param.hpp"
+#    include "picongpu/traits/Unit.hpp"
 
 #    include <pmacc/alpakaHelper/acc.hpp>
 #    include <pmacc/dataManagement/DataConnector.hpp>
@@ -69,6 +71,9 @@ namespace picongpu
             static bool const persistent = !std::is_same_v<FieldType, FieldJ>;
             typename FieldType::DataBoxType shifted;
             MappingDesc* cellDescription;
+
+            // retrive SI unit of field (same for all 3 components)
+            double const unitSI = FieldType::getUnit()[0];
 
             TFieldSource() : cellDescription(nullptr)
             {
@@ -122,6 +127,9 @@ namespace picongpu
             static bool const persistent = false;
             typename FieldTmp::DataBoxType shifted;
             MappingDesc* cellDescription;
+
+            // retrive SI unit of field (returns 1D vector, so still reference to 0th component needed)
+            double const unitSI = FieldTmp::getUnit<FrameSolver>()[0];
 
             TFieldSource() : cellDescription(nullptr)
             {
@@ -189,6 +197,9 @@ namespace picongpu
             static bool const persistent = !std::is_same_v<FieldType, FieldJ>;
             typename FieldType::DataBoxType shifted;
             MappingDesc* cellDescription;
+
+            // retrive SI unit of field (same for all 3 components)
+            double const unitSI = FieldType::getUnit()[0];
 
             TVectorFieldSource() : cellDescription(nullptr)
             {
@@ -318,6 +329,9 @@ namespace picongpu
         public:
             static size_t const featureDim = 3;
             DataSpace<simDim> guarding;
+
+            // retrive SI unit of particle attribute (same for all components)
+            double const unitSI = traits::Unit<picongpu::momentum>::get()[0];
 
             ISAAC_HOST_INLINE static std::string getName()
             {
@@ -564,6 +578,7 @@ namespace picongpu
                                 visualization->getJsonMetaRoot(),
                                 "particle count",
                                 json_integer(particleCount));
+                            json_object_set(visualization->getJsonMetaRoot(), "SI unit factors", jsonUnitArray);
                         }
                         uint64_t start = getTicksUs();
                         json_t* meta = visualization->doVisualization(META_MASTER, &currentStep, !pause);
@@ -640,6 +655,21 @@ namespace picongpu
                 this->cellDescription = cellDescription;
             }
 
+            /** Append SI unit conversion factors of source to JSON array.
+             *
+             * @tParam T_Source ISAAC source for scalar- or vector field or particles
+             * @tParam T_JsonRoot JSON array
+             */
+            struct unitSIToJson
+            {
+                template<typename T_Source, typename T_JsonRoot>
+                void operator()(int const I, T_Source const& source, T_JsonRoot& jsonRoot) const
+                {
+                    double const unitSI = source.unitSI;
+                    json_array_append_new(jsonRoot, json_real(unitSI));
+                }
+            };
+
         private:
             MappingDesc* cellDescription = nullptr;
             std::string notifyPeriod;
@@ -669,6 +699,7 @@ namespace picongpu
             uint64_t particleCount = 0;
             uint64_t lastNotify = 0;
             bool reconnect = false;
+            json_t* jsonUnitArray = json_array();
 
             // storage for timings and control variables
             bool timingsFileExist = false;
@@ -769,6 +800,10 @@ namespace picongpu
                             visualization->getJsonMetaRoot(),
                             "particle count",
                             json_string("Total numbers of particles"));
+                        json_object_set_new(
+                            visualization->getJsonMetaRoot(),
+                            "SI unit factors",
+                            json_string("List of conversion factors from PIC to SI units"));
                     }
                     CommunicatorSetting communicatorBehaviour = reconnect ? RetryEverySend : ReturnAtError;
                     if(visualization->init(communicatorBehaviour) != 0)
@@ -787,6 +822,12 @@ namespace picongpu
                                             TYPICAL_PARTICLES_PER_CELL
                                             * (pmacc::mp_size<VectorAllSpecies>::type::value) * numProc);
                         lastNotify = getTicksUs();
+
+                        // add unitSI conversion factors array for meta data
+                        forEachParams(sources, unitSIToJson(), jsonUnitArray);
+                        forEachParams(vecFieldSources, unitSIToJson(), jsonUnitArray);
+                        forEachParams(particleSources, unitSIToJson(), jsonUnitArray);
+
                         if(rank == 0)
                         {
                             log<picLog::INPUT_OUTPUT>("ISAAC Init succeded");
