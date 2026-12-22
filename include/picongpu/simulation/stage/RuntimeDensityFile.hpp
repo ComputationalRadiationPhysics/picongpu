@@ -70,8 +70,9 @@ namespace picongpu
                             po::value<std::string>(filename),
                             std::string(
                                 "Runtime density file name for species '" + prefix
-                                + "'\n. Only has effect when FromOpenPMDImpl<Param> density is used for the species "
-                                  "and its Param::filename is empty.\n")
+                                + "'\n. Only has effect for the openPMD input of the species whose Param::filename is "
+                                  "empty: FromOpenPMDImpl<Param> density, TemperatureFromOpenPMD<Param> and "
+                                  "ChargeStateFromOpenPMD<Param> manipulators.\n")
                                 .c_str());
 #endif
                     }
@@ -85,7 +86,8 @@ namespace picongpu
 
             /** Functor for setting up runtime path for density from file
              *
-             * Affects invocations of FromOpenPMDImpl<Param> with empty Param::filename.
+             * Affects invocations of FromOpenPMDImpl<Param> density and of the TemperatureFromOpenPMD<Param> and
+             * ChargeStateFromOpenPMD<Param> manipulators with empty Param::filename.
              * This stage allows to effectively set its value in runtime using a prefix of species it is applied to.
              * In case there are several invocations for the same species, the same runtime parameter is used for all.
              *
