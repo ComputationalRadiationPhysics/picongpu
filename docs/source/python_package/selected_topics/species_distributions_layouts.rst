@@ -233,6 +233,41 @@ The available distributions are:
       :start-at: bunch = picmi.GaussianBunchDistribution
       :end-before: electrons = picmi.Species
 
+:class:`~picongpu.picmi.distribution.FromOpenPMDDistribution`
+   Loads a species' density from a single scalar dataset in an openPMD file
+   written by a previous run (not a particle list). ``file_path`` is the
+   openPMD file, and ``dataset_name``/``iteration`` select the data. The
+   snippet below is illustrative; no such file ships with PIConGPU.
+
+   The dataset must be scalar, have the same dimensionality as the simulation,
+   and match the simulation's core precision set by
+   :attr:`~picongpu.picmi.simulation.Simulation.picongpu_precision`. Only
+   ``C`` data order is supported. All openPMD metadata is ignored except the
+   mesh ``axisLabels`` attribute, which must be ``('x', 'y', 'z')`` or
+   ``('z', 'y', 'x')`` for 3D (``('x', 'y')`` or ``('y', 'x')`` for 2D); when
+   absent, x-y-z order is assumed.
+
+   Stored values are used as-is, without unit conversion (openPMD unit
+   metadata is ignored), and are assumed to be in ``BASE_DENSITY_SI`` units
+   (see :attr:`~picongpu.picmi.simulation.Simulation.picongpu_base_density`).
+   Cells without a file value use ``default_density`` (also in
+   ``BASE_DENSITY_SI`` units).
+
+   ``offset`` (default ``[0, 0, 0]``, may be negative) shifts the data in
+   cells: a file value at index ``i`` sets total cell ``i + offset``. For
+   example, ``offset=(10, 0, 0)`` puts file index 0 in cell 10, and cells
+   0-9 use ``default_density``. Total cell indices include all moving-window
+   slides; the z component is ignored on a 2D grid.
+
+   Running this profile requires a build with the openPMD API available
+   (see the "openPMD API" section of ``INSTALL.rst``, i.e.
+   :ref:`the dependencies <install-dependencies>`).
+
+   .. literalinclude:: ../snippets/selected_topics/from_openpmd_distribution.py
+      :language: python
+      :start-at: density = picmi.FromOpenPMDDistribution
+      :end-before: electrons = picmi.Species
+
 The reference density used to normalize the code units is
 ``simulation.picongpu_base_density`` (default ``1.0e25`` m⁻³).
 
